@@ -1,5 +1,5 @@
 import type { Context } from "koishi";
-import { h, Schema, Service } from "koishi";
+import { $, h, Schema, Service } from "koishi";
 
 import { applyModel } from "./models";
 export const name = "coin";
@@ -37,8 +37,8 @@ export default class Coin extends Service {
     super(ctx, "coin");
   }
 
-  start() {
-    applyModel(this.ctx);
+  async start() {
+    await applyModel(this.ctx);
     this.ctx.command("次元币", "查看你的次元币余额").action(async ({ session }) => {
       if (!session || !session.userId) {
         throw new Error("会话对象不存在");
@@ -79,8 +79,14 @@ export default class Coin extends Service {
         );
       }
 
-      await this.adjustCoin(session.userId, -totalCost, `转账给 ${targetId}（含手续费 ${fee}）`);
-      await this.adjustCoin(targetId, amount, `收到来自 ${session.userId} 的转账`);
+      const sender = session.userId;
+      const transferred = await this.ctx.database.transact(async (db) => {
+        if (!(await this.adjustCoin(sender, -totalCost, `转账给 ${targetId}（含手续费 ${fee}）`, db))) return false;
+        if (!(await this.adjustCoin(targetId, amount, `收到来自 ${sender} 的转账`, db)))
+          throw new Error("转账入账失败");
+        return true;
+      });
+      if (!transferred) return "余额不足。";
 
       const newBalance = await this.getCoin(session.userId);
       return (
@@ -101,7 +107,7 @@ export default class Coin extends Service {
         return h.quote(session.messageId) + `余额不足！当前余额：${balance} 次元币，需要：${total} 次元币`;
       }
 
-      await this.adjustCoin(session.userId, -total, `发红包（${total}币/${count}份）`);
+      if (!(await this.adjustCoin(session.userId, -total, `发红包（${total}币/${count}份）`))) return "余额不足。";
 
       const amounts = splitRedPacket(total, count);
 
@@ -196,11 +202,7 @@ export default class Coin extends Service {
 
   // 获取用户的金币数量
   public async getCoin(user: string): Promise<number> {
-    let result = await this.ctx.database.get("coin", user);
-    if (result.length === 0) {
-      await this.ctx.database.set("coin", user, { coin: 0 });
-      return 0;
-    }
+    const result = await this.ctx.database.get("coin", user);
     return result[0]?.coin || 0;
   }
 
@@ -216,19 +218,14 @@ export default class Coin extends Service {
   }
 
   // 加减用户的金币数量
-  async adjustCoin(user: string, coin: number, source: string): Promise<boolean> {
-    const data = await this.ctx.database.get("coin", user);
-    const currentCoin = data[0]?.coin || 0;
-    if (coin < 0 && !(await this.hasEnoughCoin(user, -coin))) {
-      return false;
-    }
-    await this.ctx.database.upsert("coin", (_) => [{ user: user, coin: currentCoin + coin }]);
-    await this.ctx.database.create("coin_source_record", {
-      user,
-      coin,
-      source,
-      date: new Date()
-    });
+  async adjustCoin(user: string, coin: number, source: string, db?: Context["database"]): Promise<boolean> {
+    if (!db) return this.ctx.database.transact((tx) => this.adjustCoin(user, coin, source, tx));
+    if (coin >= 0) await db.upsert("coin", [{ user }]);
+    const result = await db.set("coin", coin < 0 ? { user, coin: { $gte: -coin } } : { user }, (row) => ({
+      coin: $.add(row.coin, coin)
+    }));
+    if (!result.matched) return false;
+    await db.create("coin_source_record", { user, coin, source, date: new Date() });
     return true;
   }
 

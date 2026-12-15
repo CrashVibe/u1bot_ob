@@ -136,6 +136,7 @@
       "name": "@u1bot/koishi-plugin-fishing",
       "version": "0.0.1",
       "dependencies": {
+        "@u1bot/koishi-plugin-harbor": "workspace:^",
         "moment-timezone": "^0.6.5",
       },
       "devDependencies": {
@@ -163,6 +164,21 @@
     "external/group-assign": {
       "name": "@u1bot/koishi-plugin-group-assign",
       "version": "0.0.1",
+      "peerDependencies": {
+        "koishi": "^4.18.11",
+      },
+    },
+    "external/harbor": {
+      "name": "@u1bot/koishi-plugin-harbor",
+      "version": "0.0.1",
+      "dependencies": {
+        "@u1bot/koishi-plugin-coin": "workspace:^",
+        "koishi-plugin-cron": "^3.1.0",
+        "moment-timezone": "^0.6.5",
+      },
+      "devDependencies": {
+        "@mrlingxd/koishi-plugin-renderer": "workspace:^",
+      },
       "peerDependencies": {
         "koishi": "^4.18.11",
       },
@@ -197,11 +213,8 @@
       "version": "0.0.1",
       "dependencies": {
         "@u1bot/koishi-plugin-coin": "workspace:^",
+        "@u1bot/koishi-plugin-harbor": "workspace:^",
         "moment-timezone": "^0.6.5",
-      },
-      "devDependencies": {
-        "@u1bot/koishi-plugin-fishing": "workspace:^",
-        "@u1bot/koishi-plugin-sleep": "workspace:^",
       },
       "peerDependencies": {
         "koishi": "^4.18.11",
@@ -253,6 +266,7 @@
       "name": "@u1bot/koishi-plugin-sleep",
       "version": "0.0.1",
       "dependencies": {
+        "@u1bot/koishi-plugin-harbor": "workspace:^",
         "moment-timezone": "^0.6.5",
       },
       "devDependencies": {
@@ -304,6 +318,7 @@
       "version": "0.0.1",
       "dependencies": {
         "@u1bot/koishi-plugin-coin": "workspace:^",
+        "@u1bot/koishi-plugin-harbor": "workspace:^",
         "d3-force": "^3.0.0",
         "koishi-plugin-cron": "^3.1.0",
         "react": "^19.3.0",
@@ -970,6 +985,8 @@
     "@u1bot/koishi-plugin-fortune": ["@u1bot/koishi-plugin-fortune@workspace:external/fortune"],
 
     "@u1bot/koishi-plugin-group-assign": ["@u1bot/koishi-plugin-group-assign@workspace:external/group-assign"],
+
+    "@u1bot/koishi-plugin-harbor": ["@u1bot/koishi-plugin-harbor@workspace:external/harbor"],
 
     "@u1bot/koishi-plugin-heweather": ["@u1bot/koishi-plugin-heweather@workspace:external/heweather"],
 

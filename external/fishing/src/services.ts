@@ -1,4 +1,5 @@
 import {} from "@u1bot/koishi-plugin-fortune";
+import type {} from "@u1bot/koishi-plugin-harbor";
 import type { Context } from "koishi";
 import { Random, type Session } from "koishi";
 import {} from "koishi-plugin-redis";
@@ -162,6 +163,7 @@ export async function save_fish(
   consumeLuckyBait = false,
   consumeSuperBait = false
 ): Promise<{
+  hint: string;
   upgraded: boolean;
   downgraded: boolean;
   newLevel?: FishingRodLevel;
@@ -172,116 +174,131 @@ export async function save_fish(
     throw new Error("无法获取用户ID");
   }
   const { userId } = session;
-  let record = await ctx.database.get("fishing_record", { user_id: userId });
+  const group = ctx.harbor.room(session.platform, session.guildId ?? "private:" + userId);
+  const { result, record } = await ctx.harbor.write(["bag:" + userId, group], async (db) => {
+    const hint = session.guildId && !session.isDirect ? await ctx.harbor.land(db, group, userId, fish) : "";
+    if (!hint)
+      await ctx.harbor.log(db, group, userId, "fish", {
+        item: fish.name,
+        quality: fish.quality,
+        size: fish.length,
+        state: "bag",
+        water: "近岸"
+      });
+    let record = await db.get("fishing_record", { user_id: userId });
 
-  let fishingResult: {
-    upgraded: boolean;
-    downgraded: boolean;
-    newLevel?: FishingRodLevel;
-    downgradeReason?: string;
-    protectionUsed?: boolean;
-  } = {
-    upgraded: false,
-    downgraded: false,
-    newLevel: undefined,
-    downgradeReason: undefined,
-    protectionUsed: false
-  };
+    let fishingResult: {
+      upgraded: boolean;
+      downgraded: boolean;
+      newLevel?: FishingRodLevel;
+      downgradeReason?: string;
+      protectionUsed?: boolean;
+    } = {
+      upgraded: false,
+      downgraded: false,
+      newLevel: undefined,
+      downgradeReason: undefined,
+      protectionUsed: false
+    };
 
-  if (!record[0]) {
-    const newRecord = await ctx.database.create("fishing_record", {
-      user_id: userId,
-      frequency: 1,
-      fishes: [fish],
-      fishing_rod_level: FishingRodLevel.normal,
-      fishing_rod_experience: 1,
-      total_fishing_count: 1,
-      last_fishing_time: new Date(),
-      consecutive_bad_count: fish.quality === FishQuality.rotten || fish.quality === FishQuality.moldy ? 1 : 0,
-      items: {}
-    });
+    if (!record[0]) {
+      const newRecord = await db.create("fishing_record", {
+        user_id: userId,
+        frequency: 1,
+        fishes: [fish],
+        fishing_rod_level: FishingRodLevel.normal,
+        fishing_rod_experience: 1,
+        total_fishing_count: 1,
+        last_fishing_time: new Date(),
+        consecutive_bad_count: fish.quality === FishQuality.rotten || fish.quality === FishQuality.moldy ? 1 : 0,
+        items: {}
+      });
 
-    record = [newRecord];
-  } else {
-    const userRecord = record[0];
-
-    const fish_record = userRecord.fishes;
-    const existing = fish_record.find((f) => f.quality === fish.quality && f.name === fish.name);
-    if (existing) {
-      existing.length += fish.length;
+      record = [newRecord];
     } else {
-      fish_record.push(fish);
-    }
+      const userRecord = record[0];
 
-    updateConsecutiveBadCount(userRecord, fish.quality);
-
-    const downgradeCheck = shouldDowngradeFishingRod(userRecord, config, fish.name);
-    if (downgradeCheck.shouldDowngrade) {
-      // 保护绳效果：防止鱼竿降级一次
-      const items: Record<string, number> = (userRecord.items || {}) as Record<string, number>;
-      const ropeCount = items["保护绳"] || 0;
-      if (ropeCount > 0) {
-        items["保护绳"] = ropeCount - 1;
-        userRecord.items = items;
-        fishingResult.protectionUsed = true;
+      const fish_record = userRecord.fishes;
+      const existing = fish_record.find((f) => f.quality === fish.quality && f.name === fish.name);
+      if (existing) {
+        existing.length += fish.length;
       } else {
-        const downgradedLevel = downgradeFishingRod(userRecord);
-        if (downgradedLevel) {
-          fishingResult.downgraded = true;
-          fishingResult.newLevel = downgradedLevel;
-          fishingResult.downgradeReason = downgradeCheck.reason === null ? undefined : downgradeCheck.reason;
+        fish_record.push(fish);
+      }
+
+      updateConsecutiveBadCount(userRecord, fish.quality);
+
+      const downgradeCheck = shouldDowngradeFishingRod(userRecord, config, fish.name);
+      if (downgradeCheck.shouldDowngrade) {
+        // 保护绳效果：防止鱼竿降级一次
+        const items: Record<string, number> = (userRecord.items || {}) as Record<string, number>;
+        const ropeCount = items["保护绳"] || 0;
+        if (ropeCount > 0) {
+          items["保护绳"] = ropeCount - 1;
+          userRecord.items = items;
+          fishingResult.protectionUsed = true;
+        } else {
+          const downgradedLevel = downgradeFishingRod(userRecord);
+          if (downgradedLevel) {
+            fishingResult.downgraded = true;
+            fishingResult.newLevel = downgradedLevel;
+            fishingResult.downgradeReason = downgradeCheck.reason === null ? undefined : downgradeCheck.reason;
+          }
         }
       }
+
+      userRecord.total_fishing_count += 1;
+      userRecord.last_fishing_time = new Date();
+      userRecord.fishing_rod_experience += 1;
+
+      if (canUpgradeFishingRod(userRecord, config)) {
+        const upgradedLevel = upgradeFishingRod(userRecord);
+        if (upgradedLevel) {
+          fishingResult.upgraded = true;
+          fishingResult.newLevel = upgradedLevel;
+        }
+      }
+
+      // 消耗道具：幸运饵料、超级鱼饵
+      const items: Record<string, number> = (userRecord.items || {}) as Record<string, number>;
+      if (consumeLuckyBait) {
+        const luckyCount = items["幸运饵料"] || 0;
+        if (luckyCount > 0) {
+          items["幸运饵料"] = luckyCount - 1;
+        }
+      }
+      if (consumeSuperBait) {
+        const superCount = items["超级鱼饵"] || 0;
+        if (superCount > 0) {
+          items["超级鱼饵"] = superCount - 1;
+        }
+      }
+      userRecord.items = items;
+
+      await db.set(
+        "fishing_record",
+        { user_id: userId },
+        {
+          frequency: userRecord.frequency,
+          fishes: fish_record,
+          fishing_rod_level: userRecord.fishing_rod_level,
+          fishing_rod_experience: userRecord.fishing_rod_experience,
+          total_fishing_count: userRecord.total_fishing_count,
+          last_fishing_time: userRecord.last_fishing_time,
+          consecutive_bad_count: userRecord.consecutive_bad_count,
+          items: userRecord.items
+        }
+      );
     }
 
-    userRecord.total_fishing_count += 1;
-    userRecord.last_fishing_time = new Date();
-    userRecord.fishing_rod_experience += 1;
-
-    if (canUpgradeFishingRod(userRecord, config)) {
-      const upgradedLevel = upgradeFishingRod(userRecord);
-      if (upgradedLevel) {
-        fishingResult.upgraded = true;
-        fishingResult.newLevel = upgradedLevel;
-      }
-    }
-
-    // 消耗道具：幸运饵料、超级鱼饵
-    const items: Record<string, number> = (userRecord.items || {}) as Record<string, number>;
-    if (consumeLuckyBait) {
-      const luckyCount = items["幸运饵料"] || 0;
-      if (luckyCount > 0) {
-        items["幸运饵料"] = luckyCount - 1;
-      }
-    }
-    if (consumeSuperBait) {
-      const superCount = items["超级鱼饵"] || 0;
-      if (superCount > 0) {
-        items["超级鱼饵"] = superCount - 1;
-      }
-    }
-    userRecord.items = items;
-
-    if (session.guildId) {
-      await updateRankings(ctx, session.guildId, userId, fish, userRecord);
-    }
-    await ctx.database.set(
-      "fishing_record",
-      { user_id: userId },
-      {
-        frequency: userRecord.frequency,
-        fishes: fish_record,
-        fishing_rod_level: userRecord.fishing_rod_level,
-        fishing_rod_experience: userRecord.fishing_rod_experience,
-        total_fishing_count: userRecord.total_fishing_count,
-        last_fishing_time: userRecord.last_fishing_time,
-        consecutive_bad_count: userRecord.consecutive_bad_count,
-        items: userRecord.items
-      }
+    return { result: { ...fishingResult, hint }, record: record[0]! };
+  });
+  if (session.guildId) {
+    await updateRankings(ctx, session.guildId, userId, fish, record).catch((error) =>
+      ctx.logger.warn("更新钓鱼日榜失败", error)
     );
   }
-
-  return fishingResult;
+  return result;
 }
 
 export function get_quality_display(quality: string): string {

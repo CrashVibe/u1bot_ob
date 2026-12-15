@@ -6,7 +6,8 @@ import { h, Schema } from "koishi";
 
 export const name = "menu";
 
-const DEFAULT_TEXT = "查看姚奕主页的 QQ 频道二维码，扫码加入频道后即可查询～";
+const DEFAULT_TEXT =
+  "晚安 → 早安 → 钓鱼 · 群梦境 / 鱼类图鉴 / 委托 / 今日搭子 / 每周群报\n查看姚奕主页的 QQ 频道二维码，扫码加入频道后即可查询～";
 
 // 内置二维码随插件一起发，避免依赖外链
 let qrcode: Buffer | null = null;

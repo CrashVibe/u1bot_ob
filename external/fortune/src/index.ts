@@ -37,7 +37,7 @@ class Fortune extends Service {
   }
 
   public async get_user_luck_star(userId: string) {
-    return await get_user_luck_star(this.ctx, userId);
+    return await get_user_luck_star(this.ctx, userId, this.config.timezone);
   }
 }
 namespace Fortune {

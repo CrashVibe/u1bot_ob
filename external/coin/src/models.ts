@@ -44,24 +44,7 @@ export interface RedPacketRecord {
   created_at: Date;
 }
 
-export function applyModel(ctx: Context) {
-  ctx.model.extend(
-    "coin_source_record",
-    {
-      id: { type: "unsigned" },
-      user: { type: "string" },
-      coin: { type: "integer" },
-      source: { type: "string" },
-      date: { type: "date" }
-    },
-    {
-      primary: "id",
-      autoInc: true,
-      foreign: {
-        user: ["coin", "user"]
-      }
-    }
-  );
+export async function applyModel(ctx: Context) {
   ctx.model.extend(
     "coin",
     {
@@ -90,6 +73,25 @@ export function applyModel(ctx: Context) {
     {
       primary: "id",
       autoInc: true
+    }
+  );
+  // 空库并行建表时，必须先等被引用的两张表就绪。
+  await ctx.database.prepared();
+  ctx.model.extend(
+    "coin_source_record",
+    {
+      id: { type: "unsigned" },
+      user: { type: "string" },
+      coin: { type: "integer" },
+      source: { type: "string" },
+      date: { type: "date" }
+    },
+    {
+      primary: "id",
+      autoInc: true,
+      foreign: {
+        user: ["coin", "user"]
+      }
     }
   );
   ctx.model.extend(

@@ -1,5 +1,5 @@
 import type { Context } from "koishi";
-import { h, Schema } from "koishi";
+import { escapeRegExp, h, Schema } from "koishi";
 import {} from "koishi-plugin-cron";
 import moment from "moment-timezone";
 
@@ -8,7 +8,7 @@ import { applycron } from "./scheduler";
 import { get_all_morning_night_data, get_morning, get_night, get_user_sleep_stats } from "./services";
 
 export const name = "sleep";
-export const inject = ["database", "cron"];
+export const inject = ["database", "cron", "harbor"];
 
 export interface Config {
   timezone: string;
@@ -102,66 +102,25 @@ export const Config: Schema<Config> = Schema.object({
 export async function apply(ctx: Context, config: Config) {
   applyModel(ctx);
   applycron(ctx, config);
-  ctx.on("message", async (session) => {
-    if (!session || !session.content) {
-      return;
-    }
-    const guildId = session.guildId;
-    if (guildId) {
-      const targetChannels = await ctx.database.get("channel", {
-        id: guildId,
-        platform: session.platform
+  for (const [name, desc, checkIn, greetings] of [
+    ["morning", "早安消息打卡", get_morning, ["早", ...config.MORNING_MESSAGES]],
+    ["night", "晚安消息打卡", get_night, ["晚", ...config.NIGHT_MESSAGES]]
+  ] as const) {
+    const pattern = greetings
+      .filter(Boolean)
+      .map((text) => escapeRegExp(text))
+      .join("|");
+    ctx
+      .guild()
+      .command(name, desc)
+      .shortcut(new RegExp("^(?:" + pattern + ")[~～!！。]*$"))
+      .action(async ({ session }) => {
+        if (!session?.guildId || session.isDirect || !session.userId || !session.messageId) return;
+        return (
+          h.quote(session.messageId) + (await checkIn(ctx, config, session.userId, session.guildId, session.platform))
+        );
       });
-      if (targetChannels.length === 0) {
-        return;
-      }
-      const first = targetChannels[0];
-      if (!first || first.assignee !== session.selfId) {
-        return;
-      }
-    }
-    if (config.MORNING_MESSAGES.some((msg) => session.content?.startsWith(msg)) || session.content === "早") {
-      const command = ctx.$commander.resolve("morning", session);
-      session.argv = {
-        ...session.argv,
-        command: command
-      }; // 注入 session.argv
-    } else if (config.NIGHT_MESSAGES.some((msg) => session.content?.startsWith(msg)) || session.content === "晚") {
-      const command = ctx.$commander.resolve("night", session);
-      session.argv = {
-        ...session.argv,
-        command: command
-      }; // 注入 session.argv
-    }
-  });
-
-  ctx.command("morning", "早安消息打卡").action(async ({ session }) => {
-    if (!session || !session.content) {
-      return;
-    }
-    const morningGid: string | undefined = session.guildId;
-    const morningUid: string | undefined = session.userId;
-    const morningMsgId: string | undefined = session.messageId;
-    if (!morningGid || !morningUid || !morningMsgId) return;
-    const gid: string = morningGid;
-    const uid: string = morningUid;
-    const msgId: string = morningMsgId;
-    return h.quote(msgId) + (await get_morning(ctx, config, uid, gid));
-  });
-
-  ctx.command("night", "晚安消息打卡").action(async ({ session }) => {
-    if (!session || !session.content) {
-      return;
-    }
-    const nightGid: string | undefined = session.guildId;
-    const nightUid: string | undefined = session.userId;
-    const nightMsgId: string | undefined = session.messageId;
-    if (!nightGid || !nightUid || !nightMsgId) return;
-    const ngid: string = nightGid;
-    const nuid: string = nightUid;
-    const nmsgId: string = nightMsgId;
-    return h.quote(nmsgId) + (await get_night(ctx, config, nuid, ngid));
-  });
+  }
 
   ctx.command("早晚安统计", "查看早晚安统计信息").action(async ({ session }) => {
     if (!session) {
@@ -174,9 +133,8 @@ export async function apply(ctx: Context, config: Config) {
       return h.quote(session.messageId ?? "") + "只能在群聊中使用早晚安统计哦～";
     }
     const sgid: string = statsGid;
-    const suid: string = statsUid;
     const smsgId: string = statsMsgId;
-    const result = await get_all_morning_night_data(ctx, sgid);
+    const result = await get_all_morning_night_data(ctx, sgid, config);
     const today = moment().tz(config.timezone).format("YYYY年MM月DD日");
     return (
       h.quote(smsgId) +

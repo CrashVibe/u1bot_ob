@@ -1,11 +1,16 @@
 import type { WaifuRelationship } from "./models";
+import type {} from "@u1bot/koishi-plugin-harbor";
 import type { Context } from "koishi";
 
 /**
  * 获取该群当前所有在婚关系（一对多关系图谱用）
  */
 export async function get_all_active_relationships(ctx: Context, group_id: string): Promise<WaifuRelationship[]> {
-  const rows = await ctx.database.get("waifu_relationships", { group_id, is_married: true });
+  const rows = await ctx.database.get("waifu_relationships", {
+    married_at: { $gte: ctx.harbor.today() },
+    group_id,
+    is_married: true
+  });
   return rows.filter((row) => row.waifu_id !== null);
 }
 
@@ -19,7 +24,12 @@ export async function get_owner_relationships(
   group_id: string,
   owner_id: string
 ): Promise<WaifuRelationship[]> {
-  const rows = await ctx.database.get("waifu_relationships", { group_id, owner_id, is_married: true });
+  const rows = await ctx.database.get("waifu_relationships", {
+    married_at: { $gte: ctx.harbor.today() },
+    group_id,
+    owner_id,
+    is_married: true
+  });
   return rows.filter((row) => row.waifu_id !== null);
 }
 
@@ -31,7 +41,7 @@ export async function get_relationships_involving(
   group_id: string,
   user_id: string
 ): Promise<WaifuRelationship[]> {
-  const rows = await ctx.database.get("waifu_relationships", { group_id });
+  const rows = await ctx.database.get("waifu_relationships", { married_at: { $gte: ctx.harbor.today() }, group_id });
   return rows.filter((row) => row.owner_id === user_id || row.waifu_id === user_id);
 }
 
@@ -44,7 +54,11 @@ export async function get_relationship_between(
   user_a: string,
   user_b: string
 ): Promise<WaifuRelationship | undefined> {
-  const rows = await ctx.database.get("waifu_relationships", { group_id, is_married: true });
+  const rows = await ctx.database.get("waifu_relationships", {
+    married_at: { $gte: ctx.harbor.today() },
+    group_id,
+    is_married: true
+  });
   return rows.find(
     (row) =>
       (row.owner_id === user_a && row.waifu_id === user_b) || (row.owner_id === user_b && row.waifu_id === user_a)
@@ -59,6 +73,10 @@ export async function get_active_relationships_for_user(
   group_id: string,
   user_id: string
 ): Promise<WaifuRelationship[]> {
-  const rows = await ctx.database.get("waifu_relationships", { group_id, is_married: true });
+  const rows = await ctx.database.get("waifu_relationships", {
+    married_at: { $gte: ctx.harbor.today() },
+    group_id,
+    is_married: true
+  });
   return rows.filter((row) => row.waifu_id !== null && (row.owner_id === user_id || row.waifu_id === user_id));
 }

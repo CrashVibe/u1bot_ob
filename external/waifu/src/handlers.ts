@@ -1,5 +1,6 @@
 import type { Config } from ".";
 import {} from "@u1bot/koishi-plugin-coin";
+import type {} from "@u1bot/koishi-plugin-harbor";
 import type { Context, Element, Session } from "koishi";
 import { h, Random } from "koishi";
 
@@ -24,7 +25,9 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
     throw new Error("会话对象缺少 userId");
   }
 
-  // 计算成功率
+  const group = ctx.harbor.room(session.platform, session.guildId);
+  const prefs = await ctx.harbor.preferences(ctx.database, group);
+  if (prefs.get(session.userId) === false) return "你已退出关系玩法。";
   const rate = Math.random() * 100;
   if (rate > config.successRate) {
     await ctx.database.create("waifu_relationships", {
@@ -51,6 +54,7 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
   } else if (at_users.length === 1) {
     const target = at_users[0];
     if (!target) return "未找到目标用户";
+    if (prefs.get(target) === false) return "对方已退出关系玩法。";
     if (target === session.userId) {
       return "自己跟自己...这也太自恋了吧";
     }
@@ -71,7 +75,9 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
     // 能到这里，要么没at，要么没有娶到心上人～
     const candidates = await getAvailableGroupMembers(session);
     /** 最终候选人名单：排除自己和已经娶过的人 */
-    const filtered_candidates = candidates.filter((id) => id !== session.userId && !existing_target_ids.has(id));
+    const filtered_candidates = candidates.filter(
+      (id) => id !== session.userId && !existing_target_ids.has(id) && prefs.get(id) !== false
+    );
     if (filtered_candidates.length === 0) {
       return "看起来你已经娶遍全群了...也挺好的～";
     }
@@ -79,18 +85,36 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
     target_id = Random.pick(filtered_candidates);
   }
 
-  // 超出免费次数后，娶亲需要花次元币，指数增长
-  const owned_count = owner_relationships.length;
-  const cost =
-    owned_count < config.marryFreeCount ? 0 : config.marryFineBase * 2 ** (owned_count - config.marryFreeCount);
-  if (cost > 0) {
-    const isSuccess = await ctx.coin.adjustCoin(session.userId, -cost, `迎娶第 ${owned_count + 1} 个对象的聘礼`);
-    if (!isSuccess) {
-      return `你看上了新的对象，但这次需要 ${cost} 枚次元币的聘礼，你的钱包不够，只能忍痛放弃...`;
+  const owner = session.userId;
+  const guild = session.guildId;
+  const target = target_id;
+  const member = await session.bot.getGuildMember(guild, target);
+  const result = await ctx.harbor.write([group], async (db) => {
+    const current = await ctx.harbor.preferences(db, group);
+    if (current.get(owner) === false || current.get(target) === false) return "已退出关系玩法。";
+    const held = await db.get("waifu_relationships", {
+      married_at: { $gte: ctx.harbor.today() },
+      group_id: guild,
+      owner_id: owner,
+      is_married: true
+    });
+    if (held.some((x) => x.waifu_id === target)) return "你已经娶过这个人了。";
+    const n = held.filter((x) => x.waifu_id !== null).length;
+    const cost = n < config.marryFreeCount ? 0 : config.marryFineBase * 2 ** (n - config.marryFreeCount);
+    if (cost > 0 && !(await ctx.coin.adjustCoin(owner, -cost, "迎娶第 " + (n + 1) + " 个对象的聘礼", db))) {
+      return "聘礼需要 " + cost + " 枚次元币，余额不足。";
     }
-  }
-
-  const member = await session.bot.getGuildMember(session.guildId, target_id);
+    await db.create("waifu_relationships", {
+      group_id: guild,
+      owner_id: owner,
+      waifu_id: target,
+      married_at: new Date()
+    });
+    if (current.get(owner) && current.get(target)) await ctx.harbor.log(db, group, owner, "marry", { peer: target });
+    return cost;
+  });
+  if (typeof result === "string") return result;
+  const cost = result;
   msg.push(h.text("你的 CP 是！"));
   if (member.avatar) {
     msg.push(h.image(member.avatar));
@@ -100,13 +124,6 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
   if (cost > 0) {
     msg.push(h.text(`（这次花费了 ${cost} 枚次元币的聘礼）`));
   }
-
-  await ctx.database.create("waifu_relationships", {
-    group_id: session.guildId,
-    owner_id: session.userId,
-    waifu_id: target_id,
-    married_at: new Date()
-  });
 
   return msg.join("\n");
 }

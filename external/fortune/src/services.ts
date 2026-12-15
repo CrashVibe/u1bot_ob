@@ -27,137 +27,56 @@ export interface CheckinResult {
   streakBonus: number;
 }
 
-// 每日签到：检查是否今天已签到，未签到则按星级+连续天数发币
-async function do_checkin(
+export async function get_user_luck_star(
   ctx: Context,
   user: string,
-  fortune: FortuneInfo,
-  today: moment.Moment
-): Promise<CheckinResult> {
-  const todayStr = today.format("YYYY-MM-DD");
-  const stars = fortune.星级.split("★").length - 1;
-
-  const records = await ctx.database.get("fortune_checkin", { user });
-  const record = records[0];
-
-  if (!record || record.last_date !== todayStr) {
-    const yesterday = today.clone().subtract(1, "day").format("YYYY-MM-DD");
-    let streak: number;
-    if (record && record.last_date === yesterday) {
-      streak = Math.min(record.streak + 1, 30);
-    } else {
-      streak = 1;
-    }
-
-    const baseReward = stars * 15;
-    const streakBonus = Math.min(streak * 5, 150);
-    const totalReward = baseReward + streakBonus;
-
-    await ctx.coin.adjustCoin(user, totalReward, `运势签到 (${fortune.运势} ${fortune.星级}, 连续${streak}天)`);
-    await ctx.database.upsert("fortune_checkin", (_) => [{ user, last_date: todayStr, streak }], ["user"]);
-
-    return { shouldReward: true, stars, streak, reward: totalReward, baseReward, streakBonus };
-  } else {
-    return { shouldReward: false, stars, streak: record.streak, reward: 0, baseReward: 0, streakBonus: 0 };
-  }
+  timezone = "Asia/Shanghai"
+): Promise<number | null> {
+  const [result] = await ctx.database.get("fortune", user);
+  if (!result) return null;
+  const [checkin] = await ctx.database.get("fortune_checkin", user);
+  const date = checkin?.last_date || moment(result.date).tz(timezone).format("YYYY-MM-DD");
+  if (date !== moment().tz(timezone).format("YYYY-MM-DD")) return null;
+  const fortune = fortuneDataMap[result.luckid];
+  return fortune ? fortune.星级.split("★").length - 1 : null;
 }
 
-/**
- * 从数据库中获取指定用户的幸运星值。
- *
- * @param ctx - 包含数据库实例的上下文对象。
- * @param user - 需要获取星数的用户标识符。
- * @returns 解析为用户的星数值（number），如果未找到则为 null。
- */
-export async function get_user_luck_star(ctx: Context, user: string): Promise<number | null> {
-  const results = await ctx.database.get("fortune", { user });
-  const result = results[0];
-  if (result) {
-    const fortune = fortuneDataMap[result.luckid];
-    if (!fortune) return null;
-    return fortune.星级.split("★").length - 1;
-  }
-  return null;
-}
-
-/**
- * 获取用户完整的运势信息与签到结果。
- *
- * @param ctx - 包含数据库实例的上下文对象。
- * @param user - 需要获取运势信息的用户标识符。
- * @returns 包含用户运势与签到信息的对象。
- */
 export async function get_user_fortune(
   ctx: Context,
   config: Fortune.Config,
   user: string
 ): Promise<{ fortune: FortuneInfo; checkin: CheckinResult }> {
-  const today = moment().tz(config.timezone);
-  const results = await ctx.database.get("fortune", { user });
-
-  if (results.length == 0) {
-    // 创建
-    const randomFortune = random_fortune();
-    await ctx.database.create("fortune", {
-      user,
-      luckid: randomFortune.id,
-      date: new Date()
-    });
-    const checkin = await do_checkin(ctx, user, randomFortune.fortune, today);
-    return { fortune: randomFortune.fortune, checkin };
-  }
-
-  if (results.length > 1) {
-    console.warn(`用户 ${user} 有多条运势记录，可能是数据异常，请检查数据库。`);
-  }
-  const first = results[0];
-  if (!first) {
-    const rf = random_fortune();
-    const checkin = await do_checkin(ctx, user, rf.fortune, today);
-    return { fortune: rf.fortune, checkin };
-  }
-
-  const recordDate = moment(first.date).tz(config.timezone);
-
-  if (recordDate.format("YYYY-MM-DD") !== today.format("YYYY-MM-DD")) {
-    // 日期不同，随机获取一条运势并签到
-    const randomFortune = random_fortune();
-    await ctx.database.set(
-      "fortune",
-      { user },
-      {
-        luckid: randomFortune.id,
-        date: new Date()
-      }
-    );
-    const checkin = await do_checkin(ctx, user, randomFortune.fortune, today);
-    return { fortune: randomFortune.fortune, checkin };
-  }
-
-  // 今天已经获取过运势，返回缓存
-  const fortune = fortuneDataMap[first.luckid];
-  if (!fortune) {
-    const rf = random_fortune();
-    const checkin = await do_checkin(ctx, user, rf.fortune, today);
-    return { fortune: rf.fortune, checkin };
-  }
-
-  // 查询已有的签到记录用于展示
-  const checkinRecords = await ctx.database.get("fortune_checkin", { user });
-  const checkinRecord = checkinRecords[0];
-  const stars = fortune.星级.split("★").length - 1;
-
-  return {
-    fortune,
-    checkin: {
-      shouldReward: false,
-      stars,
-      streak: checkinRecord?.streak ?? 0,
-      reward: 0,
-      baseReward: 0,
-      streakBonus: 0
+  return ctx.database.transact(async (db) => {
+    await db.upsert("fortune_checkin", [{ user }]);
+    const [record] = await db.get("fortune_checkin", user);
+    if (!record) throw new Error("未找到签到记录");
+    const today = moment().tz(config.timezone);
+    const date = today.format("YYYY-MM-DD");
+    const [row] = await db.get("fortune", user);
+    const cached = row && date === record.last_date && fortuneDataMap[row.luckid];
+    if (cached) {
+      const stars = cached.星级.split("★").length - 1;
+      return {
+        fortune: cached,
+        checkin: { shouldReward: false, stars, streak: record.streak, reward: 0, baseReward: 0, streakBonus: 0 }
+      };
     }
-  };
+    const { id, fortune } = random_fortune();
+    const stars = fortune.星级.split("★").length - 1;
+    await db.upsert("fortune", [{ user, luckid: id, date: today.toDate() }]);
+    const shouldReward = date !== record.last_date;
+    const consecutive = record.last_date === today.clone().subtract(1, "day").format("YYYY-MM-DD");
+    const streak = shouldReward ? (consecutive ? Math.min(record.streak + 1, 30) : 1) : record.streak;
+    const baseReward = shouldReward ? stars * 15 : 0;
+    const streakBonus = shouldReward ? streak * 5 : 0;
+    const reward = baseReward + streakBonus;
+    if (shouldReward) {
+      const source = `运势签到 (${fortune.运势} ${fortune.星级}, 连续${streak}天)`;
+      if (!(await ctx.coin.adjustCoin(user, reward, source, db))) throw new Error("签到入账失败");
+      await db.set("fortune_checkin", user, { last_date: date, streak });
+    }
+    return { fortune, checkin: { shouldReward, stars, streak, reward, baseReward, streakBonus } };
+  });
 }
 
 /**

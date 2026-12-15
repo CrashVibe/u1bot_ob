@@ -2,32 +2,11 @@ import type { Config } from ".";
 import moment from "moment-timezone";
 
 export function isTimeInMorningRange(tz: string, now_time: moment.Moment, start_time: number, end_time: number) {
-  let dateStr = now_time.format("YYYY-MM-DD");
-  let start = moment.tz(`${dateStr}T${String(start_time).padStart(2, "0")}:00:00`, tz);
-  let end = moment.tz(`${dateStr}T${String(end_time).padStart(2, "0")}:00:00`, tz);
-  if (end_time <= start_time) {
-    if (now_time.hour() < end_time) {
-      start = start.subtract(1, "days");
-    } else {
-      end = end.add(1, "days");
-    }
-  }
-  return now_time.isBetween(start, end, undefined, "[]");
+  const hour = now_time.clone().tz(tz).hour();
+  return start_time < end_time ? hour >= start_time && hour < end_time : hour >= start_time || hour < end_time;
 }
 
-export function isTimeInNightRange(tz: string, now_time: moment.Moment, start_time: number, end_time: number) {
-  let dateStr = now_time.format("YYYY-MM-DD");
-  let start = moment.tz(`${dateStr}T${String(start_time).padStart(2, "0")}:00:00`, tz);
-  let end = moment.tz(`${dateStr}T${String(end_time).padStart(2, "0")}:00:00`, tz);
-  if (end_time <= start_time) {
-    if (now_time.hour() < end_time) {
-      start = start.subtract(1, "days");
-    } else {
-      end = end.add(1, "days");
-    }
-  }
-  return now_time.isBetween(start, end, undefined, "[]");
-}
+export const isTimeInNightRange = isTimeInMorningRange;
 
 interface TimeObj {
   hour: number;
@@ -41,19 +20,8 @@ interface TimeObj {
  */
 export function get_adjusted_minutes(config: Config, timeObj: TimeObj = { hour: 0, minute: 0 }): [number, boolean] {
   const totalMinutes = timeObj.hour * 60 + timeObj.minute;
-  const lateTimeHour = config.morningStartHour;
-  const earlyTimeHour = config.nightEndHour;
-
-  // 凌晨时段（0点 - late_time点）
-  if (timeObj.hour >= 0 && timeObj.hour < lateTimeHour) {
-    return [totalMinutes + 1440, true]; // 加24小时的分钟数
-  }
-  // 夜晚时段（early_time点 - 23点）
-  else if (earlyTimeHour <= timeObj.hour && timeObj.hour <= 23) {
-    return [totalMinutes, false];
-  }
-
-  throw new Error(`时间 ${timeObj.hour}:${timeObj.minute} 不在有效范围内`);
+  const afterMidnight = timeObj.hour < config.nightEndHour && config.nightStartHour >= config.nightEndHour;
+  return [totalMinutes + (afterMidnight ? 1440 : 0), afterMidnight];
 }
 
 /**
@@ -67,9 +35,10 @@ export function updateConsecutiveDays(
 ): number {
   const lastMorning = lastMorningTime ? moment(lastMorningTime).tz(tz) : null;
 
-  if (!lastMorning) return 0;
+  if (!lastMorning) return 1;
 
   // 两次早安相隔1天
   const daysDiff = currentTime.clone().startOf("day").diff(lastMorning.startOf("day"), "days");
-  return daysDiff === 1 ? currentConsecutiveDays + 1 : 0;
+  if (daysDiff === 0) return Math.max(1, currentConsecutiveDays);
+  return daysDiff === 1 ? Math.max(1, currentConsecutiveDays) + 1 : 1;
 }

@@ -13,12 +13,9 @@
   ],
   "main": "src/index.ts",
   "dependencies": {
+    "@u1bot/koishi-plugin-harbor": "workspace:^",
     "@u1bot/koishi-plugin-coin": "workspace:^",
     "moment-timezone": "^0.6.5"
-  },
-  "devDependencies": {
-    "@u1bot/koishi-plugin-fishing": "workspace:^",
-    "@u1bot/koishi-plugin-sleep": "workspace:^"
   },
   "peerDependencies": {
     "koishi": "^4.18.11",

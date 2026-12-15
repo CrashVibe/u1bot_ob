@@ -4,6 +4,7 @@ import { join } from "path";
 import type { Config } from "./config";
 import {} from "@koishijs/plugin-adapter-qq";
 import {} from "@u1bot/koishi-plugin-coin";
+import type {} from "@u1bot/koishi-plugin-harbor";
 import type { Context } from "koishi";
 import { h } from "koishi";
 import {} from "koishi-plugin-rate-limit";
@@ -20,12 +21,15 @@ import {
   get_quality_display,
   save_fish
 } from "./services";
-import { FishingRodLevel, type Fish } from "./types";
+import { FishingRodLevel } from "./types";
 export { Config } from "./config";
 export const name = "fishing";
 export const inject = {
-  required: ["database", "coin", "redis"],
-  optional: ["fortune"]
+  database: { required: true },
+  coin: { required: true },
+  redis: { required: true },
+  harbor: { required: true },
+  fortune: { required: false }
 };
 
 const fishingImageBase64 = `data:image/png;base64,${readFileSync(join(__dirname, "assets", "fishing.png")).toString("base64")}`;
@@ -39,80 +43,67 @@ export async function apply(ctx: Context, config: Config) {
     .channelFields(["fishing_switch"])
     .alias("钓鱼")
     .action(async ({ session }) => {
-      void new Promise((resolve, reject) => {
-        (async () => {
-          if (!session || !session.messageId) {
-            reject(new Error("无法获取会话信息"));
-            return;
+      if (!session || !session.messageId) {
+        throw new Error("无法获取会话信息");
+      }
+      if (session.channel && !session.channel.fishing_switch) {
+        await session.send("此群钓鱼功能已被禁用，请联系管理员开启");
+        return;
+      }
+
+      if (session.isDirect) {
+        await session.send([h.quote(session.messageId), h.image(fishingImageBase64)]);
+      } else {
+        try {
+          if (session.channelId) {
+            await session.bot.createReaction(session.channelId, session.messageId, "emoji|128051");
           }
-          if (session.channel && !session.channel.fishing_switch) {
-            await session.send("此群钓鱼功能已被禁用，请联系管理员开启");
-            resolve(undefined);
-            return;
-          }
+        } catch {}
+      }
+      const fish = await choice(ctx, session, config);
+      const waitTime = Math.floor(Math.random() * 6 + 1) * 1000;
+      await new Promise((resolve) => setTimeout(resolve, waitTime));
 
-          if (session.isDirect) {
-            await session.send([h.quote(session.messageId), h.image(fishingImageBase64)]);
-          } else {
-            try {
-              if (session.channelId) {
-                await session.bot.createReaction(session.channelId, session.messageId, "emoji|128051");
-              }
-            } catch {}
-          }
-          const fish = await choice(ctx, session, config);
-          const waitTime = Math.floor(Math.random() * 6 + 1) * 1000;
-          await new Promise((resolve) => setTimeout(resolve, waitTime));
+      const fishingResult = await save_fish(
+        ctx,
+        session,
+        fish.fish,
+        config,
+        fish.consumeLuckyBait,
+        fish.consumeSuperBait
+      );
 
-          const fishInfo = get_fish_info(fish.fish.name, fish.fish.quality);
+      const fishInfo = get_fish_info(fish.fish.name, fish.fish.quality);
 
-          let result = "";
+      let result = `你钓到了一条 [${get_quality_display(fish.fish.quality)}]${fish.fish.name}，长度为 ${fish.fish.length}cm！`;
 
-          if (fishInfo) {
-            result = `你钓到了一条 [${get_quality_display(fish.fish.quality)}]${fish.fish.name}，长度为 ${
-              fish.fish.length
-            }cm！`;
-            if (fishInfo.prompt !== undefined) {
-              result = fishInfo.prompt_only ? `* ${fishInfo.prompt}` : result + "\n* " + fishInfo.prompt;
-            }
-          }
+      if (fishInfo?.prompt !== undefined) {
+        result = fishInfo.prompt_only ? `* ${fishInfo.prompt}` : result + "\n* " + fishInfo.prompt;
+      }
 
-          const fishingResult = await save_fish(
-            ctx,
-            session,
-            fish.fish,
-            config,
-            fish.consumeLuckyBait,
-            fish.consumeSuperBait
-          );
+      let fullResult = result + fishingResult.hint;
 
-          let fullResult = result;
+      if (fishingResult.protectionUsed) {
+        fullResult += `\n[保护绳] 保护绳生效！你的鱼竿免于降级。`;
+      }
 
-          if (fishingResult.protectionUsed) {
-            fullResult += `\n[保护绳] 保护绳生效！你的鱼竿免于降级。`;
-          }
+      if (fishingResult.upgraded) {
+        fullResult += `\n你的鱼竿升级到了 [${getFishingRodDisplay(fishingResult.newLevel!, config)}] 等级！`;
+      } else if (fishingResult.downgraded) {
+        fullResult += `\n${fishingResult.downgradeReason}，你的鱼竿降级到了 [${getFishingRodDisplay(
+          fishingResult.newLevel!,
+          config
+        )}] 等级...`;
+      }
 
-          if (fishingResult.upgraded) {
-            fullResult += `\n你的鱼竿升级到了 [${getFishingRodDisplay(fishingResult.newLevel!, config)}] 等级！`;
-          } else if (fishingResult.downgraded) {
-            fullResult += `\n${fishingResult.downgradeReason}，你的鱼竿降级到了 [${getFishingRodDisplay(
-              fishingResult.newLevel!,
-              config
-            )}] 等级...`;
-          }
+      if (!session.isDirect && session.channelId) {
+        try {
+          await session.bot.deleteReaction(session.channelId, session.messageId, "emoji|128051");
+          await session.bot.createReaction(session.channelId, session.messageId, "emoji|127881");
+        } catch {}
+      }
 
-          if (!session.isDirect && session.channelId) {
-            try {
-              await session.bot.deleteReaction(session.channelId, session.messageId, "emoji|128051");
-              await session.bot.createReaction(session.channelId, session.messageId, "emoji|127881");
-            } catch {}
-          }
-
-          await session.send(h.quote(session.messageId) + fullResult);
-          resolve(undefined);
-        })().catch(reject);
-      });
-      return;
+      await session.send(h.quote(session.messageId) + fullResult);
     });
 
   ctx.command("背包", "查看背包中的鱼").action(async ({ session }) => {
@@ -169,7 +160,7 @@ export async function apply(ctx: Context, config: Config) {
     }
 
     return `你的钓鱼统计信息：
-- 总钓鱼次数：${record[0].frequency}
+- 总钓鱼次数：${record[0].total_fishing_count}
 - 背包中的鱼总长：${record[0].fishes.reduce((sum, fish) => sum + fish.length, 0)}cm
 - 当前鱼竿：[${getFishingRodDisplay(record[0].fishing_rod_level, config)}] 等级${progressText}
 - 连续倒霉次数：${record[0].consecutive_bad_count}
@@ -234,7 +225,7 @@ export async function apply(ctx: Context, config: Config) {
       session.channel.fishing_switch = !session.channel.fishing_switch;
       return h.quote(session.messageId) + `钓鱼开关已${session.channel.fishing_switch ? "打开" : "关闭"}`;
     });
-  ctx.command("卖鱼 <name>", "卖掉一条鱼").action(async ({ session }, name: string) => {
+  ctx.command("卖鱼 <name>", "按鱼名、品质或全部卖出背包中的整组鱼").action(async ({ session }, name: string) => {
     if (!session?.userId) {
       throw new Error("无法获取用户信息");
     }
@@ -243,65 +234,50 @@ export async function apply(ctx: Context, config: Config) {
       return h.quote(session.messageId) + "请输入要卖掉的鱼的名称";
     }
 
-    const record = await ctx.database.get("fishing_record", {
-      user_id: session.userId
-    });
-    if (!record[0]) {
-      return h.quote(session.messageId) + "没鱼还想卖鱼？！";
-    }
-
-    const { fishes } = record[0];
-
-    if (name === "全部") {
-      const totalCount = fishes.length;
-      const totalPrice = fishes.reduce((sum, fish) => sum + get_fish_price(fish), 0);
-      await ctx.coin.adjustCoin(session.userId, totalPrice, "卖全部鱼");
-      await ctx.database.set("fishing_record", { user_id: session.userId }, { fishes: [] });
-      return (
-        h.quote(session.messageId) + `* 你卖掉了所有鱼（共 ${totalCount} 条），获得了 ${totalPrice.toFixed(2)} 次元币`
-      );
-    }
-
-    let fishIndex = -1;
-    try {
-      const quality = get_display_quality(name);
-      const qualityFishes = fishes.filter((fish) => fish.quality === quality);
-      if (qualityFishes.length === 0) {
-        return h.quote(session.messageId) + `* 你没有品质为 "${get_quality_display(quality)}" 的鱼`;
+    const user = session.userId;
+    return ctx.harbor.write(["bag:" + user], async (db) => {
+      const [record] = await db.get("fishing_record", user);
+      if (!record?.fishes.length) return "背包里还没有鱼。";
+      let sold = record.fishes;
+      if (name !== "全部") {
+        try {
+          const quality = get_display_quality(name);
+          sold = record.fishes.filter((fish) => fish.quality === quality);
+        } catch {
+          sold = record.fishes.filter((fish) => fish.name === name).slice(0, 1);
+        }
       }
-      const totalCount = qualityFishes.length;
-      const totalPrice = qualityFishes.reduce((sum, fish) => sum + get_fish_price(fish), 0);
-      const newFishes = fishes.filter((fish) => fish.quality !== quality);
-      await ctx.coin.adjustCoin(session.userId, totalPrice, `卖掉全部品质为 [${get_quality_display(quality)}] 的鱼`);
-      await ctx.database.set("fishing_record", { user_id: session.userId }, { fishes: newFishes });
-      return (
-        h.quote(session.messageId) +
-        `* 你卖掉了所有品质为 [${get_quality_display(
-          quality
-        )}] 的鱼（共 ${totalCount} 条），获得了 ${totalPrice.toFixed(2)} 次元币`
+      if (!sold.length) return "背包里没有这样的鱼。";
+      const price = Math.round(sold.reduce((sum, fish) => sum + get_fish_price(fish), 0));
+      if (price < 1) return "这组鱼还不够兑换 1 次元币，留在背包里再攒攒吧。";
+      if (!(await ctx.coin.adjustCoin(user, price, "卖鱼 " + name, db))) throw new Error("卖鱼入账失败");
+      await db.set("fishing_record", user, { fishes: record.fishes.filter((fish) => !sold.includes(fish)) });
+      await db.set(
+        "harbor_log",
+        { user, kind: "fish", state: "bag", $or: sold.map(({ name: item, quality }) => ({ item, quality })) },
+        { state: "sold" }
       );
-    } catch {
-      fishIndex = fishes.findIndex((fish) => fish.name === name);
-    }
-
-    if (fishIndex === -1) {
-      return h.quote(session.messageId) + `* 你没有名为 "${name}" 的鱼`;
-    }
-
-    const fish: Fish = fishes[fishIndex]!;
-    const price = get_fish_price(fish);
-
-    fishes.splice(fishIndex, 1);
-    await ctx.coin.adjustCoin(session.userId, price, `卖鱼 [${fish.quality}]${fish.name}`);
-    await ctx.database.set("fishing_record", { user_id: session.userId }, { fishes });
-
-    return (
-      h.quote(session.messageId) +
-      `* 你卖掉了一条 [${get_quality_display(fish.quality)}]${fish.name}，长度为 ${
-        fish.length
-      }cm，获得了 ${price.toFixed(2)} 次元币`
-    );
+      return h.quote(session.messageId) + "* 卖掉 " + sold.length + " 组鱼，获得 " + price + " 次元币，图鉴已保留。";
+    });
   });
+
+  for (const command of ["委托", "捐鱼", "收藏", "料理", "送礼"]) {
+    ctx.command(command + " [编号]", "消耗一条本群新钓的鱼").action(async ({ session }, number) => {
+      if (!session?.userId || !session.guildId || session.isDirect) return "请在群内使用。";
+      const user = session.userId;
+      const group = ctx.harbor.room(session.platform, session.guildId);
+      return ctx.harbor.write(["bag:" + user, group], (db) =>
+        ctx.harbor.useFish(db, group, user, command, Number(number?.replace(/^#/, "")), async (entry) => {
+          const [record] = await db.get("fishing_record", user);
+          const fish = record?.fishes.find((x) => x.name === entry.item && x.quality === entry.quality);
+          if (!record || !fish || fish.length < entry.size) return false;
+          fish.length -= entry.size;
+          await db.set("fishing_record", user, { fishes: record.fishes.filter((x) => x !== fish || x.length > 0) });
+          return true;
+        })
+      );
+    });
+  }
 
   ctx.command("渔具店", "查看渔具店道具列表").action(async ({ session }) => {
     if (!session?.userId) {
@@ -352,54 +328,49 @@ export async function apply(ctx: Context, config: Config) {
       超级鱼饵: { price: config.shop_items.super_bait, display: "超级鱼饵" }
     };
 
-    const item = validItems[itemName];
+    const item = Object.hasOwn(validItems, itemName) && validItems[itemName];
     if (!item) {
       return h.quote(session.messageId) + `没有这个道具！可购买的道具：幸运饵料、保护绳、超级鱼饵`;
     }
 
-    const balance = await ctx.coin.getCoin(session.userId);
-    if (balance < item.price) {
+    const user = session.userId;
+    return ctx.harbor.write(["bag:" + user], async (db) => {
+      if (!(await ctx.coin.adjustCoin(user, -item.price, "购买" + item.display, db))) return "次元币不足。";
+      const record = await db.get("fishing_record", { user_id: user });
+      if (!record[0]) {
+        // 没有钓鱼记录，先创建一个空记录
+        await db.create("fishing_record", {
+          user_id: user,
+          frequency: 0,
+          fishes: [],
+          fishing_rod_level: FishingRodLevel.normal,
+          fishing_rod_experience: 0,
+          total_fishing_count: 0,
+          last_fishing_time: new Date(),
+          consecutive_bad_count: 0,
+          items: { [itemName]: 1 }
+        });
+      } else {
+        const items = (record[0].items || {}) as Record<string, number>;
+        items[itemName] = (items[itemName] || 0) + 1;
+        await db.set("fishing_record", { user_id: user }, { items });
+      }
+
+      const updatedRecord = await db.get("fishing_record", { user_id: user });
+      const updatedItems = (updatedRecord[0]?.items || {}) as Record<string, number>;
+
+      const itemList = [];
+      if (updatedItems["幸运饵料"]) itemList.push(`幸运饵料×${updatedItems["幸运饵料"]}`);
+      if (updatedItems["保护绳"]) itemList.push(`保护绳×${updatedItems["保护绳"]}`);
+      if (updatedItems["超级鱼饵"]) itemList.push(`超级鱼饵×${updatedItems["超级鱼饵"]}`);
+
+      const newBalance = (await db.get("coin", user))[0]!.coin;
+
       return (
-        h.quote(session.messageId) + `次元币不足！需要 ${item.price} 次元币，你当前只有 ${balance.toFixed(2)} 次元币`
+        h.quote(session.messageId) +
+        `* 成功购买 ${item.display} ×1，消耗 ${item.price} 次元币\n余额：${newBalance.toFixed(2)} 次元币\n道具：${itemList.join(", ") || "空空如也"}`
       );
-    }
-
-    await ctx.coin.adjustCoin(session.userId, -item.price, `购买${item.display}`);
-
-    const record = await ctx.database.get("fishing_record", { user_id: session.userId });
-    if (!record[0]) {
-      // 没有钓鱼记录，先创建一个空记录
-      await ctx.database.create("fishing_record", {
-        user_id: session.userId,
-        frequency: 0,
-        fishes: [],
-        fishing_rod_level: FishingRodLevel.normal,
-        fishing_rod_experience: 0,
-        total_fishing_count: 0,
-        last_fishing_time: new Date(),
-        consecutive_bad_count: 0,
-        items: { [itemName]: 1 }
-      });
-    } else {
-      const items = (record[0].items || {}) as Record<string, number>;
-      items[itemName] = (items[itemName] || 0) + 1;
-      await ctx.database.set("fishing_record", { user_id: session.userId }, { items });
-    }
-
-    const updatedRecord = await ctx.database.get("fishing_record", { user_id: session.userId });
-    const updatedItems = (updatedRecord[0]?.items || {}) as Record<string, number>;
-
-    const itemList = [];
-    if (updatedItems["幸运饵料"]) itemList.push(`幸运饵料×${updatedItems["幸运饵料"]}`);
-    if (updatedItems["保护绳"]) itemList.push(`保护绳×${updatedItems["保护绳"]}`);
-    if (updatedItems["超级鱼饵"]) itemList.push(`超级鱼饵×${updatedItems["超级鱼饵"]}`);
-
-    const newBalance = await ctx.coin.getCoin(session.userId);
-
-    return (
-      h.quote(session.messageId) +
-      `* 成功购买 ${item.display} ×1，消耗 ${item.price} 次元币\n余额：${newBalance.toFixed(2)} 次元币\n道具：${itemList.join(", ") || "空空如也"}`
-    );
+    });
   });
 
   ctx

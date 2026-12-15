@@ -13,7 +13,7 @@ import { applyCron } from "./scheduler";
 import { getAtUsers, isAtBot } from "./utils";
 
 export const name = "waifu";
-export const inject = ["database", "cron", "coin", "renderer"];
+export const inject = ["database", "cron", "coin", "renderer", "harbor"];
 export { Config };
 
 const packageRoot = path.resolve(__dirname, "..");
@@ -68,7 +68,10 @@ export async function apply(ctx: Context, config: Config) {
         return h.quote(session.messageId) + "关系图谱...当然只能在群里查看啦";
       }
 
-      const relationships = await get_all_active_relationships(ctx, session.guildId);
+      const prefs = await ctx.harbor.preferences(ctx.database, ctx.harbor.room(session.platform, session.guildId));
+      const relationships = (await get_all_active_relationships(ctx, session.guildId)).filter(
+        (x) => prefs.get(x.owner_id) !== false && prefs.get(x.waifu_id!) !== false
+      );
       if (relationships.length === 0) {
         return h.quote(session.messageId) + "这个群还没有人结婚呢，先去 /waifu 试试吧～";
       }
