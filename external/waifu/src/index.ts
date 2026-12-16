@@ -10,7 +10,7 @@ import { divorce_waifu, select_waifu } from "./handlers";
 import { applyModel } from "./models";
 import { get_all_active_relationships } from "./repository";
 import { applyCron } from "./scheduler";
-import { getAtUsers, isAtBot } from "./utils";
+import { readTarget } from "./utils";
 
 export const name = "waifu";
 export const inject = ["database", "cron", "coin", "renderer", "harbor"];
@@ -22,10 +22,18 @@ export async function apply(ctx: Context, config: Config) {
   applyModel(ctx);
   applyCron(ctx);
 
+  // Koishi 按空白分词，紧贴指令的 QQ 提及会被当成指令名的一部分。
+  ctx.guild().before("attach", (session) => {
+    const { stripped } = session;
+    if (stripped.content) {
+      stripped.content = stripped.content.replace(/^(\/?(?:娶群友|waifu|离婚|divorce))(?=<at\b|[@＠])/i, "$1 ");
+    }
+  });
+
   ctx
-    .command("waifu", "娶群友，月老上班到零点")
+    .command("waifu [对象:el]", "娶群友，月老上班到零点", { captureQuote: false })
     .alias("娶群友")
-    .action(async ({ session }) => {
+    .action(async ({ session }, elements) => {
       if (!session) throw new Error("会话对象不存在");
       if (!session.userId) {
         throw new Error("会话对象缺少 userId");
@@ -33,28 +41,24 @@ export async function apply(ctx: Context, config: Config) {
       if (!session.guildId) {
         return h.quote(session.messageId) + "得去群里发「娶群友」，我才知道从哪儿挑人";
       }
-      if (isAtBot(session)) {
-        return "月老可是编制内的，不参与分配";
-      }
-
-      return h.quote(session.messageId) + (await select_waifu(ctx, session, config));
+      const target = readTarget(elements);
+      if (target.error) return h.quote(session.messageId) + target.error;
+      if (target.id && target.id === session.selfId) return "月老可是编制内的，不参与分配";
+      return h.quote(session.messageId) + (await select_waifu(ctx, session, config, target.id));
     });
 
   // 离婚
   ctx
-    .command("divorce", "解除一段关系，冷静期内要付次元币")
+    .command("divorce [对象:el]", "解除一段关系，冷静期内要付次元币", { captureQuote: false })
     .alias("离婚")
-    .action(async ({ session }) => {
+    .action(async ({ session }, elements) => {
       if (!session) throw new Error("会话对象不存在");
       if (!session.guildId) {
         return h.quote(session.messageId) + "去你们结缘的群里发「离婚」就行";
       }
-      const at_users = getAtUsers(session);
-      if (at_users.length > 1) {
-        return h.quote(session.messageId) + "一次只能解除一段关系，@ 一个人就好";
-      }
-
-      return h.quote(session.messageId) + (await divorce_waifu(ctx, session, config, at_users[0]));
+      const target = readTarget(elements);
+      if (target.error) return h.quote(session.messageId) + target.error;
+      return h.quote(session.messageId) + (await divorce_waifu(ctx, session, config, target.id));
     });
 
   // 关系图谱

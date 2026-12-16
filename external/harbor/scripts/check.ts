@@ -64,7 +64,7 @@ async function run() {
   ctx.plugin(Sleep);
   ctx.plugin(Fishing);
   ctx.plugin(Fortune);
-  ctx.plugin(Waifu);
+  ctx.plugin(Waifu, { ...Waifu.Config(null), successRate: 100, atSuccessRate: 100, divorceCooldown: 0 });
   await ctx.start();
   const db = ctx.database;
   await db.prepared();
@@ -77,6 +77,8 @@ async function run() {
   class TestBot extends Bot<Context> {}
   const bot = new TestBot(ctx, {}, "milky");
   bot.user = { id: "301" };
+  bot.getGuildMember = async (_guild, id) => ({ nick: "群友" + id, user: { id } });
+  bot.getGuildMemberList = async () => ({ data: [{ user: { id: "399" } }] });
   const receive = async (content: string) => {
     const s = bot.session({
       type: "message",
@@ -139,6 +141,28 @@ async function run() {
   assert.match(await receive("今日海况"), /委托/);
   console.log("PASS 跨夜、独立早安、并发防重、连续天数、跨群、梦境与运势");
 
+  const mention = h.at("304", { name: "MrlingXD" });
+  const otherMention = h.at("305", { name: "乙" });
+  assert.match(await receive("娶群友" + mention), /群友304/);
+  assert.match(await receive("娶群友 " + otherMention), /群友305/);
+  assert.match(await receive("娶群友@MrlingXD"), /群成员/);
+  assert.match(await receive("娶群友 @MrlingXD"), /群成员/);
+  assert.match(await receive("娶群友" + h.at("301")), /月老/);
+  assert.match(await receive("娶群友" + h("at", { type: "all" })), /群成员/);
+  assert.match(await receive(h.at("301") + " 娶群友" + mention), /结婚证/);
+  assert.match(await receive("娶群友" + mention + otherMention), /一次/);
+  const divorceReply = await receive("离婚" + mention);
+  assert(Waifu.Config(null).divorceMessages.some((line) => divorceReply.endsWith(line)));
+  assert.match(await receive("离婚@乙"), /群成员/);
+  assert.equal(await receive("刚才说娶群友" + otherMention), "");
+  const active = await db.get("waifu_relationships", { group_id: "302", is_married: true });
+  assert.deepEqual(
+    active.map((x) => x.waifu_id),
+    ["305"]
+  );
+  assert.match(await receive("娶群友"), /群友399/);
+  console.log("PASS 群内紧贴和空格 @、纯文本、机器人、多目标和离婚");
+
   assert.match(await cmd("11", "今日搭子"), /自愿[\s\S]*关系设置 开启/);
   assert.match(await cmd("11", "关系设置"), /清除.*礼物.*不退回背包/);
   assert.match(await cmd("11", "我的水族馆"), /收藏 编号/);
@@ -158,7 +182,7 @@ async function run() {
     assert.equal(await cmd("11", name), result);
   }
   const waifu = { ...Waifu.Config(null), successRate: 100, atSuccessRate: 100 };
-  await select_waifu(ctx, session("11"), waifu);
+  await select_waifu(ctx, session("11"), waifu, "22");
   assert.match(await cmd("22", "群友图鉴"), /结缘 1/);
   const cast = async (length: number, user = "11", guildId = "100") => {
     const s = session(user);

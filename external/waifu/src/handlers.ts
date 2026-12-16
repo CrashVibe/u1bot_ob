@@ -10,14 +10,14 @@ import {
   get_relationship_between,
   get_relationships_involving
 } from "./repository";
-import { getAtUsers, getAvailableGroupMembers } from "./utils";
+import { getAvailableGroupMembers } from "./utils";
 
 /**
  * 给用户分配一个新的对象
  *
  * 一对多关系：同一时间可以持有多个对象，超出免费次数后需要支付聘礼
  */
-export async function select_waifu(ctx: Context, session: Session, config: Config) {
+export async function select_waifu(ctx: Context, session: Session, config: Config, requestedId?: string) {
   if (!session.guildId) {
     throw new Error("此函数在非群聊环境下被调用");
   }
@@ -47,24 +47,18 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
   const msg: Element[] = [];
   let target_id: string | null = null;
 
-  // 看看有没有喜欢的
-  const at_users = getAtUsers(session);
-  if (at_users.length > 1) {
-    return "你这是来结婚还是来拉讨论组的？一次只 @ 一个人";
-  } else if (at_users.length === 1) {
-    const target = at_users[0];
-    if (!target) return "我没看清你选了谁，再 @ 一下吧";
-    if (prefs.get(target) === false) return "对方已经退出了，咱们换个人吧";
-    if (target === session.userId) {
+  if (requestedId) {
+    if (prefs.get(requestedId) === false) return "对方已经退出了，咱们换个人吧";
+    if (requestedId === session.userId) {
       return "你俩确实挺般配，连 QQ 号都一样。换个人 @ 吧";
     }
-    if (existing_target_ids.has(target)) {
+    if (existing_target_ids.has(requestedId)) {
       return "结婚证还要正反面各办一张？你俩已经是一对了";
     }
     // 计算成功率
     const rate = Math.random() * 100;
     if (rate < config.atSuccessRate) {
-      target_id = target;
+      target_id = requestedId;
     } else {
       msg.push(h.text("你点的那位没抽中，缘分给你调剂了"));
     }

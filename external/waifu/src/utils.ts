@@ -1,21 +1,12 @@
-import type { Session } from "koishi";
+import type { Element, Session } from "koishi";
 
-/**
- * 判断消息中是否 At 了机器人自己
- * @param session 会话对象
- * @returns 是否 At 了机器人自己
- */
-export function isAtBot(session: Session): boolean {
-  if (!session.elements) throw new Error("会话中没有元素信息");
-  return session.elements.slice(1).some((element) => element.type === "at" && element.attrs.id === session.bot.selfId);
-}
-
-/**
- * 获取消息中被 At 的用户 ID 列表
- */
-export function getAtUsers(session: Session): string[] {
-  if (!session.elements) return [];
-  return session.elements.filter((element) => element.type === "at").map((element) => element.attrs.id as string);
+export function readTarget(elements: Element[] = []) {
+  const targets = elements.filter((el) => el.type === "at");
+  if (targets.length > 1) return { error: "红线不是网线，一次只 @ 一个人" };
+  const id = targets[0]?.attrs.id;
+  if (typeof id === "string" && id) return { id };
+  if (elements.length) return { error: "名字我看见了，人没点到。输入 @ 后从 QQ 群成员里选一下吧" };
+  return {};
 }
 
 /**
