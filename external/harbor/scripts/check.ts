@@ -103,7 +103,10 @@ async function run() {
   };
   const config = Sleep.Config(null);
   clock(23, -1);
-  assert.match(await get_night(ctx, config, "11", "100"), /梦里/);
+  const night = await get_night(ctx, config, "11", "100");
+  assert.match(night, /梦里捡到「.+」.+\n.*「早安」/);
+  assert.doesNotMatch(night, /undefined/);
+  assert.doesNotMatch(await get_night(ctx, config, "11", "100"), /梦里捡到/);
   clock(7);
   assert.match(await get_morning(ctx, config, "11", "100"), /睡了 8小时.*连续打卡 1 天/);
   assert((await sea(db, group)).open);
@@ -136,12 +139,18 @@ async function run() {
   assert.match(await receive("今日海况"), /委托/);
   console.log("PASS 跨夜、独立早安、并发防重、连续天数、跨群、梦境与运势");
 
-  assert.match(await cmd("11", "今日搭子"), /自愿/);
+  assert.match(await cmd("11", "今日搭子"), /自愿[\s\S]*关系设置 开启/);
+  assert.match(await cmd("11", "关系设置"), /清除.*礼物.*不退回背包/);
+  assert.match(await cmd("11", "我的水族馆"), /收藏 编号/);
   for (const id of ["11", "22"]) await cmd(id, "关系设置", "开启");
+  const queue = await Promise.all([1, 2].map(() => cmd("11", "今日搭子")));
+  assert(queue.some((line) => line.includes("1/2")));
+  assert(queue.some((line) => line.includes("队尾")));
+  assert.equal((await db.get("harbor_log", { kind: "queue" })).length, 1);
   await Promise.all(["11", "22"].map((id) => cmd(id, "今日搭子")));
   assert.equal((await db.get("harbor_log", { kind: "pair" })).length, 1);
   assert.match(await cmd("11", "默契测试", "A"), /等搭子/);
-  assert.match(await cmd("22", "默契测试", "A"), /满分/);
+  assert.match(await cmd("22", "默契测试", "A"), /满分.*日出/);
   for (const name of ["约会", "双人钓鱼"]) {
     await cmd("11", name);
     const result = await cmd("22", name);
@@ -177,9 +186,13 @@ async function run() {
   assert.match(await cmd("11", "料理", String(fourth)), /菜谱/);
   const sixth = await cast(Number(day().slice(-2)) % 2 ? 20 : 30);
   assert.match(await cmd("11", "委托", String(sixth)), /勋章/);
-  assert.match(await cmd("11", "委托", String(fifth)), /已完成/);
+  assert.match(await cmd("11", "委托", String(fifth)), /已经交过/);
   const sale = await Promise.all([1, 2].map(() => cmd("11", "卖鱼", "全部")));
   assert.equal(sale.filter((x) => x.includes("卖掉")).length, 1);
+  assert.equal(await ctx.coin.getCoin("11"), 5);
+  assert.match(await cmd("11", "背包"), /一条鱼都没有/);
+  assert.match(await cmd("11", "次元币"), /5 次元币/);
+  assert.match(await cmd("11", "购买", "保护绳"), /保护绳.*次元币.*不够/);
   assert.equal(await ctx.coin.getCoin("11"), 5);
   assert.match(await cmd("11", "鱼类图鉴", "双月鲸"), /50cm/);
   assert.match(await cmd("11", "捐鱼", String(fifth)), /没找到/);
@@ -197,7 +210,7 @@ async function run() {
   await cmd("11", "榜单展示", "关闭");
   assert(!(await cmd("11", "本周榜")).includes("测试"));
   clock(7);
-  assert.match(await cmd("11", "关系设置", "关闭"), /清除/);
+  assert.match(await cmd("11", "关系设置", "关闭"), /清除.*礼物.*不退回背包/);
   assert.match(await cmd("22", "群友图鉴"), /还没有/);
   assert.match(await select_waifu(ctx, session("11"), waifu), /退出/);
   console.log("PASS 首钓日榜、限定鱼、图鉴、双人玩法、送礼、委托、并发消费与卖鱼、隐私退出");

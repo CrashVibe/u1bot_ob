@@ -346,6 +346,7 @@
     "@parcel/watcher",
   ],
   "patchedDependencies": {
+    "koishi-plugin-whateat-pic@1.1.4": "patches/koishi-plugin-whateat-pic@1.1.4.patch",
     "ejs@6.0.1": "patches/ejs@6.0.1.patch",
     "postgres@3.4.9": "patches/postgres@3.4.9.patch",
   },

@@ -37,7 +37,7 @@ const fishingImageBase64 = `data:image/png;base64,${readFileSync(join(__dirname,
 export async function apply(ctx: Context, config: Config) {
   applyModel(ctx);
   ctx
-    .command("fishing", "就是钓鱼", {
+    .command("fishing", "钓鱼，鱼上不上钩另说", {
       minInterval: config.fishing_cooldown * 1000
     })
     .channelFields(["fishing_switch"])
@@ -47,7 +47,7 @@ export async function apply(ctx: Context, config: Config) {
         throw new Error("无法获取会话信息");
       }
       if (session.channel && !session.channel.fishing_switch) {
-        await session.send("此群钓鱼功能已被禁用，请联系管理员开启");
+        await session.send("这个群把钓鱼关了，得找管理员打开");
         return;
       }
 
@@ -75,25 +75,18 @@ export async function apply(ctx: Context, config: Config) {
 
       const fishInfo = get_fish_info(fish.fish.name, fish.fish.quality);
 
-      let result = `你钓到了一条 [${get_quality_display(fish.fish.quality)}]${fish.fish.name}，长度为 ${fish.fish.length}cm！`;
-
-      if (fishInfo?.prompt !== undefined) {
-        result = fishInfo.prompt_only ? `* ${fishInfo.prompt}` : result + "\n* " + fishInfo.prompt;
-      }
-
-      let fullResult = result + fishingResult.hint;
+      const catchLine = `${fish.fish.name} · ${get_quality_display(fish.fish.quality)} · ${fish.fish.length}cm`;
+      const result = fishInfo?.prompt_only ? fishInfo.prompt : [catchLine, fishInfo?.prompt].filter(Boolean).join("\n");
+      let fullResult = (result || catchLine) + fishingResult.hint;
 
       if (fishingResult.protectionUsed) {
-        fullResult += `\n[保护绳] 保护绳生效！你的鱼竿免于降级。`;
+        fullResult += "\n好险，掉的是保护绳，不是鱼竿等级。用掉 1 根";
       }
 
       if (fishingResult.upgraded) {
-        fullResult += `\n你的鱼竿升级到了 [${getFishingRodDisplay(fishingResult.newLevel!, config)}] 等级！`;
+        fullResult += `\n升了！你现在用的是「${getFishingRodDisplay(fishingResult.newLevel!, config)}」竿`;
       } else if (fishingResult.downgraded) {
-        fullResult += `\n${fishingResult.downgradeReason}，你的鱼竿降级到了 [${getFishingRodDisplay(
-          fishingResult.newLevel!,
-          config
-        )}] 等级...`;
+        fullResult += `\n${fishingResult.downgradeReason}，鱼竿掉到了「${getFishingRodDisplay(fishingResult.newLevel!, config)}」级`;
       }
 
       if (!session.isDirect && session.channelId) {
@@ -106,16 +99,16 @@ export async function apply(ctx: Context, config: Config) {
       await session.send(h.quote(session.messageId) + fullResult);
     });
 
-  ctx.command("背包", "查看背包中的鱼").action(async ({ session }) => {
+  ctx.command("背包", "看看今天是满载而归，还是满载空气").action(async ({ session }) => {
     if (!session || !session.userId) {
       throw new Error("无法获取用户信息");
     }
     const backpack = await get_backpack(ctx, session.userId);
-    if (Object.keys(backpack).length === 0) {
-      return h.quote(session.messageId) + "* 你的背包装满了空气";
+    if (Object.values(backpack).every((group) => !group.length)) {
+      return h.quote(session.messageId) + "你的背包装满了空气，一条鱼都没有";
     }
     const msgList: h[][] = [];
-    msgList.push([h.text("你的背包中有以下鱼：")]);
+    msgList.push([h.text("背包里的鱼我按品质分好了，同一组的长度是加起来的")]);
     for (const [quality, fishes] of Object.entries(backpack)) {
       if (fishes.length === 0) {
         continue;
@@ -134,7 +127,7 @@ export async function apply(ctx: Context, config: Config) {
           "message",
           h("author", {
             id: session.bot.selfId,
-            name: session.bot.user?.name || "钓鱼小助手"
+            name: session.bot.user?.name || "姚奕"
           }),
           ...element
         )
@@ -142,33 +135,25 @@ export async function apply(ctx: Context, config: Config) {
     );
     await session.send(message);
   });
-  ctx.command("统计信息", "查看钓鱼统计信息").action(async ({ session }) => {
+  ctx.command("统计信息", "查总竿数、鱼竿进度和连续倒霉纪录").action(async ({ session }) => {
     if (!session || !session.userId) {
       throw new Error("无法获取用户信息");
     }
     const record = await ctx.database.get("fishing_record", { user_id: session.userId });
     if (!record[0]) {
-      return h.quote(session.messageId) + "你还没有开始钓鱼呢，快去钓鱼吧！";
+      return h.quote(session.messageId) + "还没开张呢，发「钓鱼」试试";
     }
     const progress = getFishingRodProgress(record[0], config);
 
-    let progressText = "";
-    if (progress.next) {
-      progressText = `\n- 升级进度：${progress.progress}/${progress.nextRequirement} (下一级：${progress.next})`;
-    } else {
-      progressText = `\n- 已达到最高等级！`;
-    }
-
-    return `你的钓鱼统计信息：
-- 总钓鱼次数：${record[0].total_fishing_count}
-- 背包中的鱼总长：${record[0].fishes.reduce((sum, fish) => sum + fish.length, 0)}cm
-- 当前鱼竿：[${getFishingRodDisplay(record[0].fishing_rod_level, config)}] 等级${progressText}
-- 连续倒霉次数：${record[0].consecutive_bad_count}
-        `;
+    const next = progress.next
+      ? `${progress.progress}/${progress.nextRequirement}，下一级是「${progress.next}」`
+      : "已经满级了";
+    const length = record[0].fishes.reduce((sum, fish) => sum + fish.length, 0);
+    return `你一共钓了 ${record[0].total_fishing_count} 次，背包里的鱼加起来有 ${length}cm\n鱼竿「${progress.current}」· ${next}\n连续钓到腐烂或发霉的鱼：${record[0].consecutive_bad_count} 次`;
   });
 
   ctx
-    .command("鱼竿", "查看鱼竿信息")
+    .command("鱼竿", "看看再钓几次能换竿")
     .alias("我的鱼竿")
     .action(async ({ session }) => {
       if (!session || !session.userId) {
@@ -179,7 +164,7 @@ export async function apply(ctx: Context, config: Config) {
         user_id: session.userId
       });
       if (!record[0]) {
-        return h.quote(session.messageId) + "你还没有开始钓鱼呢，快去钓鱼吧！";
+        return h.quote(session.messageId) + "先发一次「钓鱼」，我再帮你看鱼竿";
       }
 
       const progress = getFishingRodProgress(record[0], config);
@@ -187,9 +172,9 @@ export async function apply(ctx: Context, config: Config) {
       let progressText = "";
       if (progress.next) {
         const remaining = progress.nextRequirement - progress.progress;
-        progressText = `\n升级进度：${progress.progress}/${progress.nextRequirement}\n还需钓鱼：${remaining} 次可升级到 [${progress.next}]`;
+        progressText = ` · ${progress.progress}/${progress.nextRequirement}\n再钓 ${remaining} 次就能升到「${progress.next}」`;
       } else {
-        progressText = `\n已达到最高等级！恭喜你成为钓鱼大师！`;
+        progressText = `，已经满级了。再往上得让闻林现写`;
       }
 
       const rodConfig = config.fishing_rods[record[0].fishing_rod_level];
@@ -199,45 +184,47 @@ export async function apply(ctx: Context, config: Config) {
 
       return (
         h.quote(session.messageId) +
-        `你的鱼竿信息：
-当前等级：[${getFishingRodDisplay(record[0].fishing_rod_level, config)}]${progressText}
+        `你用的是「${getFishingRodDisplay(record[0].fishing_rod_level, config)}」竿${progressText}
 品质加成：${bonusText}
 特殊鱼加成：${(rodConfig.special_fish_bonus * 100).toFixed(0)}%`
       );
     });
   ctx
-    .command("钓鱼开关", "查看或设置钓鱼开关")
+    .command("钓鱼开关", "群主或管理员决定今天开不开渔")
     .channelFields(["fishing_switch"])
     .action(async ({ session }) => {
       if (!session || !session.userId) {
         throw new Error("无法获取用户信息");
       }
       if (!session.guildId || !session.channel) {
-        return h.quote(session.messageId) + "怎么啦，你要控制自己不要钓鱼嘛";
+        return h.quote(session.messageId) + "怎么啦，要管住自己不钓鱼嘛？这个开关只能管群聊";
       }
       if (session.qq) {
-        return h.quote(session.messageId) + "暂时不支持此功能";
+        return h.quote(session.messageId) + "这个平台还不能改钓鱼开关";
       }
       const memberRoles = session.event.member?.roles?.map((r) => r.id);
       if (!memberRoles?.includes("admin") && !memberRoles?.includes("owner")) {
-        return h.quote(session.messageId) + "你没有权限设置钓鱼开关";
+        return h.quote(session.messageId) + "只有群主和管理员能改钓鱼开关";
       }
       session.channel.fishing_switch = !session.channel.fishing_switch;
-      return h.quote(session.messageId) + `钓鱼开关已${session.channel.fishing_switch ? "打开" : "关闭"}`;
+      return (
+        h.quote(session.messageId) +
+        (session.channel.fishing_switch ? "开好了，大家可以钓鱼了" : "关好了，这个群先不钓了")
+      );
     });
-  ctx.command("卖鱼 <name>", "按鱼名、品质或全部卖出背包中的整组鱼").action(async ({ session }, name: string) => {
+  ctx.command("卖鱼 <鱼名或品质>", "按鱼名或品质整组卖，图鉴留着").action(async ({ session }, name: string) => {
     if (!session?.userId) {
       throw new Error("无法获取用户信息");
     }
 
     if (!name) {
-      return h.quote(session.messageId) + "请输入要卖掉的鱼的名称";
+      return h.quote(session.messageId) + "发「卖鱼 鱼名」或「卖鱼 品质」，按整组卖\n想清空背包就发「卖鱼 全部」";
     }
 
     const user = session.userId;
     return ctx.harbor.write(["bag:" + user], async (db) => {
       const [record] = await db.get("fishing_record", user);
-      if (!record?.fishes.length) return "背包里还没有鱼。";
+      if (!record?.fishes.length) return "背包里只有空气。鱼商说了，他不收气氛组";
       let sold = record.fishes;
       if (name !== "全部") {
         try {
@@ -247,9 +234,9 @@ export async function apply(ctx: Context, config: Config) {
           sold = record.fishes.filter((fish) => fish.name === name).slice(0, 1);
         }
       }
-      if (!sold.length) return "背包里没有这样的鱼。";
+      if (!sold.length) return "背包里没找着这组鱼，发「背包」看看鱼名和品质";
       const price = Math.round(sold.reduce((sum, fish) => sum + get_fish_price(fish), 0));
-      if (price < 1) return "这组鱼还不够兑换 1 次元币，留在背包里再攒攒吧。";
+      if (price < 1) return "这点鱼还卖不到 1 次元币，我给你留着了";
       if (!(await ctx.coin.adjustCoin(user, price, "卖鱼 " + name, db))) throw new Error("卖鱼入账失败");
       await db.set("fishing_record", user, { fishes: record.fishes.filter((fish) => !sold.includes(fish)) });
       await db.set(
@@ -257,13 +244,24 @@ export async function apply(ctx: Context, config: Config) {
         { user, kind: "fish", state: "bag", $or: sold.map(({ name: item, quality }) => ({ item, quality })) },
         { state: "sold" }
       );
-      return h.quote(session.messageId) + "* 卖掉 " + sold.length + " 组鱼，获得 " + price + " 次元币，图鉴已保留。";
+      return (
+        h.quote(session.messageId) +
+        `卖掉 ${sold.length} 组鱼，拿到 ${price} 次元币\n鱼是卖了，吹牛的证据还在「鱼类图鉴」里`
+      );
     });
   });
 
-  for (const command of ["委托", "捐鱼", "收藏", "料理", "送礼"]) {
-    ctx.command(command + " [编号]", "消耗一条本群新钓的鱼").action(async ({ session }, number) => {
-      if (!session?.userId || !session.guildId || session.isDirect) return "请在群内使用。";
+  const uses = {
+    委托: "查今天要什么鱼，交一条换港口勋章",
+    捐鱼: "从背包捐一条鱼给群水族馆",
+    收藏: "从背包挑一条鱼搬进自己的水族馆",
+    料理: "消耗一条鱼，解锁菜谱。鱼的意见暂不采纳",
+    送礼: "送一条鱼给今天的搭子，不用再艾特了"
+  };
+  for (const [command, description] of Object.entries(uses)) {
+    ctx.command(command + " [编号]", description).action(async ({ session }, number) => {
+      if (!session?.userId || !session.guildId || session.isDirect)
+        return "这个得在群里发，鱼的编号也只在钓到它的群里能用";
       const user = session.userId;
       const group = ctx.harbor.room(session.platform, session.guildId);
       return ctx.harbor.write(["bag:" + user, group], (db) =>
@@ -279,7 +277,7 @@ export async function apply(ctx: Context, config: Config) {
     });
   }
 
-  ctx.command("渔具店", "查看渔具店道具列表").action(async ({ session }) => {
+  ctx.command("渔具店", "鱼饵、保护绳都有，运气暂时缺货").action(async ({ session }) => {
     if (!session?.userId) {
       throw new Error("无法获取用户信息");
     }
@@ -300,24 +298,15 @@ export async function apply(ctx: Context, config: Config) {
 
     return (
       h.quote(session.messageId) +
-      `[渔具店]
- ━━━━━━━━━━━━
- 幸运饵料 — ${config.shop_items.lucky_bait} 次元币
-    效果：下次钓鱼稀有鱼概率 ×1.5
- 
- 保护绳 — ${config.shop_items.protection_rope} 次元币
-    效果：防止鱼竿降级一次（自动触发）
- 
- 超级鱼饵 — ${config.shop_items.super_bait} 次元币
-    效果：下次钓鱼必出普通及以上品质
- 
- ━━━━━━━━━━━━
- 回复 \`/购买 道具名\` 来购买
- 你的道具：${backpackText}`
+      `店里有这三样，买了会自动用\n` +
+      `幸运饵料 · ${config.shop_items.lucky_bait} 次元币，下一竿稀有鱼权重 ×1.5\n` +
+      `保护绳 · ${config.shop_items.protection_rope} 次元币，挡一次掉级\n` +
+      `超级鱼饵 · ${config.shop_items.super_bait} 次元币，下一竿至少是普通品质\n\n` +
+      `你的道具：${backpackText}\n想买哪样就发「购买 道具名」`
     );
   });
 
-  ctx.command("购买 <itemName>", "购买渔具店道具").action(async ({ session }, itemName: string) => {
+  ctx.command("购买 <道具名>", "用次元币买渔具，买完自动用").action(async ({ session }, itemName: string) => {
     if (!session?.userId) {
       throw new Error("无法获取用户信息");
     }
@@ -330,12 +319,13 @@ export async function apply(ctx: Context, config: Config) {
 
     const item = Object.hasOwn(validItems, itemName) && validItems[itemName];
     if (!item) {
-      return h.quote(session.messageId) + `没有这个道具！可购买的道具：幸运饵料、保护绳、超级鱼饵`;
+      return h.quote(session.messageId) + `店里没有这个，只有幸运饵料、保护绳和超级鱼饵`;
     }
 
     const user = session.userId;
     return ctx.harbor.write(["bag:" + user], async (db) => {
-      if (!(await ctx.coin.adjustCoin(user, -item.price, "购买" + item.display, db))) return "次元币不足。";
+      if (!(await ctx.coin.adjustCoin(user, -item.price, "购买" + item.display, db)))
+        return `${item.display} 要 ${item.price} 次元币，你的余额还不够`;
       const record = await db.get("fishing_record", { user_id: user });
       if (!record[0]) {
         // 没有钓鱼记录，先创建一个空记录
@@ -368,27 +358,27 @@ export async function apply(ctx: Context, config: Config) {
 
       return (
         h.quote(session.messageId) +
-        `* 成功购买 ${item.display} ×1，消耗 ${item.price} 次元币\n余额：${newBalance.toFixed(2)} 次元币\n道具：${itemList.join(", ") || "空空如也"}`
+        `${item.display} 买好了，扣了 ${item.price} 次元币，还剩 ${newBalance} 次元币\n你的道具：${itemList.join("、")}`
       );
     });
   });
 
   ctx
-    .command("fish_leaderboard", "查看本群钓鱼排行榜（所有类型前三名）")
+    .command("fish_leaderboard", "钓鱼日榜，欧皇和非酋都有席位")
     .alias("钓鱼排行榜")
     .action(async ({ session }) => {
       if (!session || !session.userId) {
         throw new Error("无法获取用户信息");
       }
       if (!session.guildId) {
-        return h.quote(session.messageId) + "钓鱼排行榜只能在群内查看～";
+        return h.quote(session.messageId) + "想看哪个群的榜，就去那个群发「钓鱼排行榜」";
       }
 
       const { guildId } = session;
 
       const types = ["count", "lucky", "unlucky", "streak", "exp"] as const;
       const typeMap: Record<string, string> = {
-        count: "钓鱼次数",
+        count: "钓鱼次数榜",
         lucky: "欧皇榜",
         unlucky: "非酋榜",
         streak: "连续倒霉榜",
@@ -401,17 +391,17 @@ export async function apply(ctx: Context, config: Config) {
         if (result.length === 0) {
           continue;
         }
-        msg.push(`\n[${typeMap[type]}排行榜]\n`);
+        msg.push(`\n${typeMap[type]}\n`);
         result.forEach((item, idx) => {
           const member = members.data.find((m) => m.user?.id === item.value);
           if (!member || !member.user) {
             return;
           }
-          msg.push(`No.${idx + 1} -  ${member.user.name}，${typeMap[type]}: ${item.score}\n`);
+          msg.push(`${idx + 1}. ${h.escape(member.user.name || item.value)} · ${item.score} 次\n`);
         });
       }
       if (msg.length === 0) {
-        return h.quote(session.messageId) + "本群暂无钓鱼数据～";
+        return h.quote(session.messageId) + "今天榜上一个人都没有。现在上鱼，起步就是榜一";
       }
       return h.quote(session.messageId) + msg.join("").trim();
     });

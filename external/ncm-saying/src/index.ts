@@ -9,7 +9,7 @@ export const Config: Schema<Config> = Schema.object({});
 
 export function apply(ctx: Context) {
   ctx
-    .command("ncm-saying", "网易云热评")
+    .command("ncm-saying", "捞一条网易云热评，白天也能网抑云")
     .alias("网抑云")
     .alias("网易云热评")
     .action(async ({ session }) => {
@@ -18,10 +18,10 @@ export function apply(ctx: Context) {
       }
       const response = await fetch("https://v.api.aa1.cn/api/api-wenan-wangyiyunreping/index.php?aa1=json");
       if (!response.ok) {
-        return "获取网抑云失败咯，请稍后再试...";
+        return "今天的热评还在输入中，等会儿再来网抑云";
       }
       const data = await response.json();
 
-      return data?.[0]?.wangyiyunreping ?? "获取网抑云失败咯，请稍后再试...";
+      return data?.[0]?.wangyiyunreping ?? "今天的热评还在输入中，等会儿再来网抑云";
     });
 }

@@ -55,12 +55,12 @@ export default function App({ events = [], theme = "light", currentDate = "" }: 
         ) : (
           <div className="py-24 text-center text-ink-muted dark:text-ink-dark-muted">
             <div className="mb-4 text-6xl">📜</div>
-            <p className="text-xl italic">暂无历史事件，今天的历史正在整理中…</p>
+            <p className="text-xl italic">这页我翻了两遍，还是空白</p>
           </div>
         )}
 
         <footer className="mt-10 border-t border-dashed border-ink/30 pt-6 text-center text-sm italic text-ink-muted dark:border-ink-dark/30 dark:text-ink-dark-muted">
-          历史的每一天都值得铭记
+          至于今天发生了什么，明年的我再来补这一页
         </footer>
       </div>
     </div>

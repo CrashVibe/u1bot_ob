@@ -39,7 +39,7 @@ export async function apply(ctx: Context, config: Config) {
     { primary: "user" }
   );
 
-  ctx.command("塔罗牌", "抽取一张塔罗牌").action(async ({ session }) => {
+  ctx.command("塔罗牌", "抽一张牌，看看正位还是逆位").action(async ({ session }) => {
     if (!session) {
       throw new Error("无法获取用户信息");
     }
@@ -47,7 +47,7 @@ export async function apply(ctx: Context, config: Config) {
     return h.quote(session.messageId) + (await tarot_manager.onetime_divine());
   });
 
-  ctx.command("占卜", "进行一次塔罗牌占卜").action(async ({ session }) => {
+  ctx.command("占卜", "摆一次塔罗牌阵，每天首次免费，之后每次 30 次元币").action(async ({ session }) => {
     if (!session || !session.userId) {
       throw new Error("无法获取用户信息");
     }
@@ -60,7 +60,7 @@ export async function apply(ctx: Context, config: Config) {
 
     if (records.length === 0 || records[0]!.last_divine_date !== today) {
       // 今日首次占卜 - 免费
-      await ctx.database.upsert("tarot_usage", (_) => [
+      await ctx.database.upsert("tarot_usage", [
         {
           user: userId,
           last_divine_date: today,
@@ -72,7 +72,10 @@ export async function apply(ctx: Context, config: Config) {
       const hasEnough = await ctx.coin.hasEnoughCoin(userId, 30);
       if (!hasEnough) {
         const balance = await ctx.coin.getCoin(userId);
-        return h.quote(session.messageId) + `今日免费占卜已用完，再次占卜需要 30 次元币。你当前余额：${balance} 次元币`;
+        return (
+          h.quote(session.messageId) +
+          `今天免费那次用过了，再占一次要 30 次元币\n你还有 ${balance} 次元币，明天第一次还是免费的`
+        );
       }
 
       await ctx.coin.adjustCoin(userId, -30, "塔罗牌占卜");
@@ -93,7 +96,7 @@ export async function apply(ctx: Context, config: Config) {
 
     if (isPaid) {
       const balance = await ctx.coin.getCoin(userId);
-      await session.send(`（本次占卜消耗 30 次元币，余额：${balance}）`);
+      await session.send(`这次占卜扣了 30 次元币，还剩 ${balance} 次元币`);
     }
   });
 }

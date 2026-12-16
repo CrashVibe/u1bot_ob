@@ -22,7 +22,7 @@ export async function social(db: DB, room: string, user: string, command: string
   const prefs = await preferences(db, room);
   if (command === "关系设置") {
     if (arg !== "开启" && arg !== "关闭")
-      return "「关系设置 开启」允许记录双方同意的关系；「关闭」退出搭子、拒绝娶群友，清除本群双人历史。";
+      return "「关系设置 开启」：双方都同意，我才记下你们的互动\n「关系设置 关闭」：退出搭子和娶群友，清除本群双人历史，相关礼物也会撤下，不退回背包";
     const enabled = arg === "开启";
     await db.upsert("harbor_social", [{ room, user, enabled }]);
     if (!enabled) {
@@ -34,9 +34,12 @@ export async function social(db: DB, room: string, user: string, command: string
       await db.set("harbor_log", { room, kind: "fish", state: "gift", peer: user }, { state: "archived", peer: "" });
       await db.set("harbor_log", { room, kind: "fish", state: "gift", user }, { state: "archived", peer: "" });
     }
-    return enabled ? "已开启，发「今日搭子」加入今天的匹配。" : "已退出并清除本群双人历史。";
+    return enabled
+      ? "开好了，发「今日搭子」我就帮你找人"
+      : "你退出了搭子和娶群友\n我清除了你在这个群的双人记录，相关礼物也撤下了，不退回背包";
   }
-  if (!prefs.get(user)) return "双人玩法需双方自愿。发「关系设置 开启」允许记录本群关系，随时可关闭。";
+  if (!prefs.get(user))
+    return "这个得两个人都自愿才行\n愿意让我记下你们的互动，就发「关系设置 开启」\n发「关系设置」可以看退出规则";
   const peer = await partner(db, room, user);
   if (command === "群友关系" || command === "群友图鉴") {
     const rows = await db.get("harbor_log", {
@@ -60,44 +63,61 @@ export async function social(db: DB, room: string, user: string, command: string
           const title = count("duo") >= 3 ? "远洋船长" : count("pair") >= 3 ? "老搭档" : "初遇";
           return `成员 …${h.escape(id.slice(-4))} · ${title} · 搭子 ${count("pair")} / 结缘 ${count("marry")} / 约会 ${count("date")} / 送礼 ${count("gift")} / 合钓 ${count("duo")}`;
         })
-        .join("\n") || "还没有共同回忆，试试「今日搭子」。"
+        .join("\n") || "我这儿还没有你的双人记录，先试试「今日搭子」"
     );
   }
   const today = { room, day: day() };
   if (command === "今日搭子") {
-    if (peer) return `今日搭子：${h.at(peer)} · 默契测试 / 约会 / 双人钓鱼 / 送礼`;
+    if (peer) return `还是 ${h.at(peer)}，今天不支持摇一摇换人\n能玩「默契测试」「约会」「双人钓鱼」，也能「送礼」`;
     const waiting = await db.get("harbor_log", { ...today, kind: "queue" });
     const candidates = waiting.filter((x) => x.user !== user && prefs.get(x.user));
     if (!candidates.length) {
-      if (!waiting.some((x) => x.user === user)) await log(db, room, user, "queue");
-      return "已加入今天的搭子队列，等另一位群友发「今日搭子」。";
+      if (waiting.some((x) => x.user === user))
+        return "好消息，你排第一。坏消息，队尾也是你\n再来个人发「今日搭子」就能开局";
+      await log(db, room, user, "queue");
+      return "双人模式，准备就绪 1/2\n还差一位群友发「今日搭子」，我就能开局了";
     }
     const other = Random.pick(candidates).user;
     await db.remove("harbor_log", { ...today, kind: "queue", user: [user, other] });
     await log(db, room, user, "pair", { peer: other, state: "active" });
-    return `和 ${h.at(other)} 配对成功！试试「默契测试」「约会」或「双人钓鱼」。`;
+    return `${h.at(other)} 你等的人到了！今天你俩是搭子\n先「默契测试」还是直接「约会」？实在害羞就「双人钓鱼」`;
   }
-  if (!peer || !prefs.get(peer)) return "先发「今日搭子」匹配吧。";
+  if (!peer || !prefs.get(peer)) return "双人玩法不能左右手联机，先发「今日搭子」找个人吧";
   const kind = command === "默契测试" ? "quiz" : command === "约会" ? "date" : "duo";
   const rows = await db.get("harbor_log", { ...today, kind, user: [user, peer] });
   const done = rows.find((x) => x.state === "done");
   if (done) return done.item;
   if (kind === "quiz" && arg !== "A" && arg !== "B")
-    return "去看 A 日出 还是 B 星空？两人分别发「默契测试 A」或「默契测试 B」。";
-  if (rows.some((x) => x.user === user)) return "已经选好啦，等搭子回应。";
+    return "看日出还是看星空？你俩各选一个\n日出发「默契测试 A」，星空发「默契测试 B」";
+  if (rows.some((x) => x.user === user)) return "你发两遍也只能算一个人呀，等搭子来";
   const other = rows.find((x) => x.user === peer);
   if (!other) {
     await log(db, room, user, kind, { peer, item: kind === "quiz" ? arg : "", state: "pending" });
-    return `等搭子也发「${command}」就能揭晓。`;
+    if (kind === "quiz") return "收到，等搭子交卷。我不说，你也不许报答案";
+    if (kind === "date") return "约是约了，人还没到。等搭子也发「约会」";
+    return "鱼说两个人才肯上钩，等搭子也发「双人钓鱼」";
   }
   const item =
     kind === "quiz"
       ? other.item === arg
-        ? "默契满分！你们选了一样的风景。"
-        : "一个等日出，一个等星空，刚好看一整天。"
+        ? arg === "A"
+          ? "默契满分！都选了日出。现在就差解决谁叫谁起床了"
+          : "默契满分！都选了星空。说实话，是不是都不想早起"
+        : "一个看日出，一个看星空。懂了，谁也没说要回家"
       : kind === "date"
-        ? Random.pick(["你们在灯塔顶分了一杯热可可。", "你们捡到一对能听见彼此的海螺。", "你们乘末班渡轮追上了落日。"])
-        : Random.pick(["双生蝶鱼", "并蒂海马", "连星鲈"]) + " · 已收入双人纪念馆，不可出售。";
+        ? Random.pick([
+            "你俩在灯塔顶分了杯热可可，最后一口推来推去，凉了",
+            "你们捡到一对海螺，试了半天，听见的都是对方在说「喂」",
+            "你们说好去看海。海看了两分钟，对方的黑历史聊了俩小时",
+            "你俩去水族馆约会，隔着玻璃跟昨天卖掉的鱼对上了眼",
+            "你们在沙滩上写了对方的名字。涨潮了，已读，已撤回",
+            "你俩在摩天轮最高点都没说话。下来同时发了句「你刚才是不是有话想说」"
+          ])
+        : Random.pick([
+            "双生蝶鱼，你俩各钓上来一条，放一起才发现是情侣款",
+            "并蒂海马，本来只缠了两根鱼线，它过来劝架，缠得更紧了",
+            "连星鲈，一口咬了两个钩。鱼说它以为是双拼"
+          ]) + "\n收进「双人纪念馆」了，不能卖";
   await db.set("harbor_log", other.id, { item, state: "done" });
   return item;
 }
@@ -113,17 +133,19 @@ export async function useFish(
   const today = { room, user, day: day() };
   if (command === "委托") {
     const [done] = await db.get("harbor_log", { ...today, kind: "order" });
-    if (done) return "今天的委托已完成 · " + done.item;
-    if (!id) return `今日委托：交一条${goal()}的鱼，获得港口勋章。发「委托 编号」，每天一次。`;
+    if (done) return "今天这单你已经交过了，勋章不搞买一送一\n" + done.item;
+    if (!id)
+      return `今天要一条${goal()}的鱼\n从「鱼类图鉴」挑好，发「委托 编号」就能用它换一枚港口勋章，这个群每天一次`;
   }
   if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647)
-    return `发「${command} 编号」，从「鱼类图鉴」选一条本群新钓的鱼。`;
+    return `先看「鱼类图鉴」，挑一条还在背包里的鱼\n发「${command} 编号」会用掉这一条，之后就不能卖了`;
   const [fish] = await db.get("harbor_log", { id, user, room, kind: "fish", state: "bag" });
-  if (!fish) return "没找到这条可用的鱼，看看「鱼类图鉴」吧。";
+  if (!fish) return "没找到这条鱼，去「鱼类图鉴」看看本群还有哪些编号能用";
   const peer = command === "送礼" ? await partner(db, room, user) : "";
-  if (command === "送礼" && !peer) return "先匹配「今日搭子」，只能向搭子送礼。";
-  if (command === "委托" && fish.size >= 25 !== (order() === "长")) return "这次委托需要" + goal() + "的鱼。";
-  if (!(await consume(fish))) return "背包没有这条鱼了。";
+  if (command === "送礼" && !peer) return "这条还在你背包里，只能送给今天的搭子\n先发「今日搭子」找个人吧";
+  if (command === "委托" && fish.size >= 25 !== (order() === "长"))
+    return `量了两遍，还是 ${fish.size}cm。今天要${goal()}的\n鱼还在你背包里`;
+  if (!(await consume(fish))) return "我翻了下背包，这条已经不在了";
   const state =
     command === "送礼"
       ? "gift"
@@ -140,12 +162,8 @@ export async function useFish(
     const item =
       state === "order" ? "港口勋章 · " + fish.item : "解锁菜谱 · " + (fish.size >= 25 ? "盐焗" : "香煎") + fish.item;
     await log(db, room, user, state, { item });
-    return item + "，已收入「我的成就」。";
+    return `${item}\n用掉了 #${id}，在「我的成就」里能看到`;
   }
-  return (
-    fish.item +
-    " 已放入" +
-    (peer ? "搭子的水族馆" : state === "public" ? "群水族馆" : "我的水族馆") +
-    "，不再参与卖鱼。"
-  );
+  const place = peer ? "搭子的水族馆" : state === "public" ? "「群水族馆」" : "「我的水族馆」";
+  return `#${id} ${fish.item} 放进${place}了\n以后卖鱼就不算它了`;
 }

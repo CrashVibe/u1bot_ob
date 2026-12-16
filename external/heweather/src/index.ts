@@ -79,7 +79,7 @@ export async function apply(ctx: Context, config: Config) {
     if (match) {
       const location = (match[1] || match[2] || "").trim();
       if (!location) {
-        await session.send(h.quote(session.messageId) + "请输入一个有效的地点");
+        await session.send(h.quote(session.messageId) + "想看哪儿的天气？发「杭州天气」这样就行");
         return;
       }
       const command = ctx.$commander.resolve(`heweather`, session);
@@ -94,7 +94,7 @@ export async function apply(ctx: Context, config: Config) {
   });
 
   ctx
-    .command("heweather", "查询天气信息")
+    .command("heweather", "查天气，出门前先跟云对个口供")
     .option("location", "-l <location:string>")
     .action(async ({ session, options }) => {
       if (!session || !options) {
@@ -106,7 +106,7 @@ export async function apply(ctx: Context, config: Config) {
       }
       if (location) {
         // 不把用户输入拼进文案：QQ 会把机器人自己发出的内容当作机器人发言风控
-        await session.send(h.quote(session.messageId) + "正在查询天气信息...");
+        await session.send(h.quote(session.messageId) + "等下，我问问云");
         if (!(config.qweather_apikey || config.qweather_use_jwt)) {
           throw new Error("请配置 API Key 或启用 JWT 模式");
         }
@@ -115,7 +115,7 @@ export async function apply(ctx: Context, config: Config) {
           await w_data.load();
         } catch (error) {
           if (error instanceof CityNotFoundError) {
-            await session.send(h.quote(session.messageId) + "没找到这个城市，换个说法试试～");
+            await session.send(h.quote(session.messageId) + "这个地方我没找到，换成城市全名试试");
             return;
           }
           throw error;

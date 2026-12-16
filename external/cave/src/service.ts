@@ -14,7 +14,7 @@ import moment from "moment-timezone";
  */
 export async function add_cave(ctx: Context, session: Session, config: Config, content: string, anonymous: boolean) {
   if (!content || !session.elements) {
-    return "你输入了什么？一个......空气？\n请在投稿内容前加上“投稿”或“匿名投稿”";
+    return "内容呢？私聊发「投稿 内容」或者「匿名投稿 内容」就行";
   }
   if (!session.userId) {
     throw new Error("出现错误：会话中没有用户 ID");
@@ -28,9 +28,9 @@ export async function add_cave(ctx: Context, session: Session, config: Config, c
   const need_coin = anonymous ? 400 : 200;
 
   if (!(await ctx.coin.hasEnoughCoin(session.userId, need_coin))) {
-    return `${anonymous ? "匿名" : ""}投稿需要消耗 ${need_coin} 次元币，你只有 ${await ctx.coin.getCoin(
+    return `${anonymous ? "匿名" : ""}投稿要 ${need_coin} 次元币，你现在有 ${await ctx.coin.getCoin(
       session.userId
-    )}，挣点再来吧！`;
+    )} 次元币，还不够`;
   }
   let messages: h[] = [];
   for (const elem of session.elements) {
@@ -62,7 +62,7 @@ export async function add_cave(ctx: Context, session: Session, config: Config, c
           messages.push(h.image("data:image/png;base64," + base64Data));
         } catch (e) {
           console.error("处理图片失败", e);
-          return "图片处理失败，请确保图片格式正确。";
+          return "这张图我没读出来，换张图再投一次吧";
         }
         break;
       case "text":
@@ -71,7 +71,7 @@ export async function add_cave(ctx: Context, session: Session, config: Config, c
     }
   }
   if (!messages[0]) {
-    return "你输入了什么？一个......空气？\n请在投稿内容前加上“投稿”或“匿名投稿”";
+    return "内容呢？私聊发「投稿 内容」或者「匿名投稿 内容」就行";
   }
   messages[0].attrs.content = messages[0].attrs.content.replace(/^.*?\s/, "");
   const create_result = await ctx.database.create("cave", {
@@ -85,10 +85,10 @@ export async function add_cave(ctx: Context, session: Session, config: Config, c
     -need_coin,
     `${anonymous ? "匿名投稿" : "回声洞投稿"} #${create_result.id}`
   );
-  let content_part = `[${anonymous ? "匿名" : ""}投稿成功 #${create_result.id}]\n${create_result.content}`;
+  let content_part = `收到了，你的${anonymous ? "匿名" : ""}投稿是 #${create_result.id}\n${create_result.content}`;
   content_part += `\n———————————\n投稿时间: ${moment(create_result.createdAt)
     .tz("Asia/Shanghai")
-    .format("YYYY-MM-DD HH:mm:ss")}\n消耗次元币: ${need_coin} | 余额: ${await ctx.coin.getCoin(session.userId)}`;
+    .format("YYYY-MM-DD HH:mm:ss")}\n扣了 ${need_coin} 次元币，还剩 ${await ctx.coin.getCoin(session.userId)} 次元币`;
 
   for (const manager of config.managers) {
     const { bot } = session;
@@ -108,13 +108,13 @@ export async function add_cave(ctx: Context, session: Session, config: Config, c
  */
 function check_save_content(content: string, images: unknown[]): string | null {
   if (images.length > 1) {
-    return "呃，投稿只能包含一张图片诶~\n再斟酌一下你的投稿内容吧~";
+    return "一条投稿只能放一张图，挑一张吧";
   }
   if (content.length === 0 && images.length === 0) {
-    return "你输入了什么？一个......空气？\n请在投稿内容前加上“投稿”或“匿名投稿”";
+    return "内容呢？私聊发「投稿 内容」或者「匿名投稿 内容」就行";
   }
   if (content.length < 6) {
-    return "呃，投稿内容不得少于 6 个字哦~";
+    return "这点字还没喊出回声就没了，至少写 6 个字吧";
   }
   return null;
 }

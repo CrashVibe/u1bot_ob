@@ -7,7 +7,7 @@ import { h, Schema } from "koishi";
 export const name = "menu";
 
 const DEFAULT_TEXT =
-  "晚安 → 早安 → 钓鱼 · 群梦境 / 鱼类图鉴 / 委托 / 今日搭子 / 每周群报\n查看姚奕主页的 QQ 频道二维码，扫码加入频道后即可查询～";
+  "菜单来了，先说好，「钓鱼」得自己钓\n一个人玩：运势、钓鱼、鱼类图鉴、委托\n和群友玩：群梦境、今日搭子、每周群报\n\n玩法都写在 https://u1.crashvibe.cn/intro\n也可以扫码来我的 QQ 频道";
 
 // 内置二维码随插件一起发，避免依赖外链
 let qrcode: Buffer | null = null;
@@ -29,7 +29,7 @@ export const Config: Schema<Config> = Schema.object({
 
 export async function apply(ctx: Context, config: Config) {
   ctx
-    .command("菜单")
+    .command("菜单", "翻菜单，今天的招牌是钓鱼")
     .alias("menu")
     .action(async () => {
       const text = config.text?.trim() || DEFAULT_TEXT;

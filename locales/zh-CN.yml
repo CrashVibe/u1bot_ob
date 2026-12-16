@@ -1,0 +1,73 @@
+internal:
+  error-encountered: 刚才卡了一下，我没拿到结果
+  low-authority: 这把钥匙我不能借你，得有对应权限才行
+  prompt-argument: 还差一个{0}，发给我就行
+  insufficient-arguments: 没等到后半句，这次先不算。发「帮助 指令名」看用法
+  redunant-arguments: 等等，后面多了一截。发「帮助 指令名」看看怎么写
+  invalid-argument: 「{0}」这栏我没看懂，{1}
+  invalid-option: 「{0}」这个选项没填对，{1}
+  unknown-option: 我翻了一圈，没找到 {0} 这个选项
+  check-syntax: 发「帮助 指令名」看看怎么写
+  invalid-number: 得填数字
+  invalid-integer: 这里得填整数，小数点先放一边
+  invalid-posint: 这里要填大于 0 的整数
+  invalid-natural: 这里要填 0 或正整数
+  invalid-date: 日历上没找到这个时间，再看一眼？
+  invalid-user: 直接 @ 那位群友吧，同名的我可分不清
+  suggest-hint: 我猜你想说的是{0}？
+  suggest-command: 猜对了就回个句号，我接着办
+  too-frequent: 等一下，上一条消息的尾灯还看得见呢
+  usage-exhausted: 今天的次数用完了，明天再来找我吧
+  command-max-usage: 今天用过 {0}/{1} 次
+  command-min-interval: 冷却 {1} 秒，还要等 {0} 秒
+commands:
+  help:
+    description: 忘了口令就来翻我这本小抄
+    messages:
+      not-found: 这招我好像还没学过。
+      global-prolog: 我会的都在这儿了{0}：
+      global-epilog: 想看哪招就发「帮助 指令名」，比如「帮助 钓鱼」
+      command-title: '怎么用：{0}'
+      command-aliases: 也可以叫它「{0}」
+      command-examples: 比如这样发：
+      available-options: 还可以加上这些：
+  fishing:
+    messages:
+      too-frequent: 先别甩第二竿，上一条鱼还在群里通风报信
+    usage: 群里每五竿出一枚印记。有人说过「晚安」？早上接一句「早安」再钓，连渔场都能换一个
+    examples: 钓鱼
+  卖鱼:
+    usage: 想留哪条就先按编号收藏。「卖鱼 全部」会卖光背包里剩下的鱼
+    examples: 卖鱼 普通
+  购买:
+    examples: 购买 保护绳
+  鱼类图鉴:
+    examples: |-
+      鱼类图鉴 2
+      鱼类图鉴 双月鲸
+  榜单展示:
+    usage: 默认不署名。发「榜单展示 开启」显示当前昵称，发「榜单展示 关闭」隐藏
+  关系设置:
+    usage: 双方都开启才记录互动。关闭会退出搭子和娶群友，清除本群双人记录，相关礼物也会撤下，不退回背包
+  今日搭子:
+    usage: 先发「关系设置 开启」，再发「今日搭子」排队，零点换班
+  默契测试:
+    usage: 日出发「默契测试 A」，星空发「默契测试 B」
+  委托:
+    usage: 发「委托」看条件，再发「委托 编号」交鱼，每人每群每天一次
+  每周群报:
+    usage: 直接发「群报」就能看。周日 21 点自动推送默认关闭，群管理员可发「每周群报 开启」或「每周群报 关闭」
+  转账:
+    usage: 发「转账 @群友 金额」，一次只转给一个人
+  发红包:
+    usage: 发「发红包 总金额 份数」，每包分 2 到 50 份，每份至少 1 次元币
+  add-anonymous-cave:
+    usage: 匿名只对读者生效，管理员仍能看到投稿人
+  heweather:
+    examples: 杭州天气
+  今天吃什么:
+    description: 选午饭这道大题，交给我
+  今天喝什么:
+    description: 帮你挑杯喝的，甜度你自己定
+  点歌:
+    examples: 点歌 晴天

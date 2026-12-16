@@ -42,7 +42,7 @@ export default function App({
         </div>
       ) : (
         <div className="loading-state">
-          <p>加载天气数据中...</p>
+          <p>云还没回消息，暂时没拿到实况</p>
         </div>
       )}
 

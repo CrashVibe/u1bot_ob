@@ -148,31 +148,13 @@ https://b23.tv/jUfN6Vk`;
   }
   const { fortune, checkin } = result;
 
-  let display = `📜 今日签文 📜
-
-运势：${fortune.运势}
-星级：${fortune.星级}
-
-「签文」
-${fortune.签文}
-
-「解签」
-${fortune.解签}`;
-
-  // 追加签到信息
+  let display = `你今天抽到的是「${fortune.运势}」 ${fortune.星级}\n\n${fortune.签文}\n\n解签：${fortune.解签}`;
   if (checkin.streak > 0) {
     const balance = await ctx.coin.getCoin(user);
-    display += `\n──────────────`;
-
-    if (checkin.shouldReward) {
-      display += `\n[签到奖励] +${checkin.reward} 次元币（运势 ${checkin.stars}★ ×15 + 连续 ${checkin.streak}天 ×5）`;
-    } else {
-      display += `\n今日已签到，运势保持不变`;
-    }
-
-    display += `\n连续签到：第 ${checkin.streak} 天`;
-    display += `\n余额：${balance} 次元币`;
+    display += checkin.shouldReward
+      ? `\n\n签到拿到 ${checkin.reward} 次元币，运势给了 ${checkin.baseReward}，连签多拿 ${checkin.streakBonus}`
+      : "\n\n别摇了，今天签筒里就这一根。签到奖励领过啦";
+    display += `\n连签第 ${checkin.streak} 天 · 余额 ${balance} 次元币`;
   }
-
   return display;
 }

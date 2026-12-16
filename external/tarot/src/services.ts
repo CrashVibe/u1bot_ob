@@ -47,7 +47,7 @@ export default class Tarot {
     const formation_name = Random.pick(Object.keys(all_formations)) as keyof typeof all_formations;
     const formation = all_formations[formation_name];
 
-    await session.send(h.quote(session.messageId) + `启用 ${formation_name}，让命运之轮开始转动...`);
+    await session.send(h.quote(session.messageId) + `这次摆「${formation_name}」。心里默念问题，别念到群里来了`);
 
     const { cards_num, is_cut } = formation;
 
@@ -93,10 +93,10 @@ export default class Tarot {
     const allCards = tarot_json.cards;
     const cards = await this.random_cards(allCards, theme, 1);
     const cardInfo = cards[0];
-    if (!cardInfo) return "未能抽取塔罗牌";
+    if (!cardInfo) return "牌面朝下，且拒绝翻身。等会儿再抽一次吧";
     const body = await this.get_text_and_image(theme, cardInfo);
 
-    return "回应是" + body;
+    return "你抽到的是" + body.join("");
   }
 
   private async get_text_and_image(theme: string, cardInfo: CardInfo): Promise<h[]> {

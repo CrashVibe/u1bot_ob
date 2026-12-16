@@ -15,7 +15,9 @@ export async function get_morning(ctx: Context, config: Config, uid: string, gid
       config.morningEnable &&
       !isTimeInMorningRange(config.timezone, time, config.morningStartHour, config.morningEndHour)
     ) {
-      return `现在是 ${time.hour()} 点，早安打卡时段为 ${config.morningStartHour}～${config.morningEndHour} 点哦。`;
+      const reply =
+        time.hour() < config.morningStartHour ? "你倒是早，早安还没上班呢" : "这个点说早安，咱俩总有一个时差没倒过来";
+      return `${reply}\n${config.morningStartHour} 点起、${config.morningEndHour} 点前才算打卡，这次没记上`;
     }
     const [record] = await db.get("sleep_user", uid);
     const user = record ?? (await db.create("sleep_user", { user_id: uid }));
@@ -25,14 +27,19 @@ export async function get_morning(ctx: Context, config: Config, uid: string, gid
       last &&
       (last.isSame(time, "day") || time.diff(last, "hours") < config.multiGetUpInterval)
     ) {
-      return "已经早安过啦，明天再来吧～";
+      return Random.pick([
+        "回笼觉也有早安？今天那次我记着呢",
+        "早安可以说两遍，起床人数可不能把你算成俩",
+        "这条早安我见过，连发件人都一样",
+        "早上好，还是刚才那个早上，算过啦"
+      ]);
     }
     const night = user.night_time && moment(user.night_time).tz(config.timezone);
     const start = time.clone().subtract(1, "day").startOf("day").hour(config.nightStartHour);
     const slept = night && night.isBetween(start, time, undefined, "[]") && (!last || night.isAfter(last));
     const seconds = slept ? time.diff(night, "seconds") : 0;
     if (slept && !config.superGetUpEnable && seconds < config.superGetUpInterval * 3600) {
-      return "睡这么点没关系吗？要不再睡一会吧...";
+      return "你这哪是睡了一觉，分明是眨了个眼\n晚安后满 " + config.superGetUpInterval + " 小时才能记早安";
     }
     const [group] = await db.get("sleep_group", gid);
     const num = (group?.morning_count ?? 0) + 1;
@@ -52,7 +59,7 @@ export async function get_morning(ctx: Context, config: Config, uid: string, gid
     const rank = await db.eval("sleep_group", (row) => $.sum(row.morning_count));
     const hint = await ctx.harbor.greet(db, platform, gid, uid, "morning", time.format("YYYY-MM-DD"), seconds);
     const broken = last && last.isBefore(time.clone().subtract(1, "day"), "day");
-    return `你是第 ${rank} 个起床哒，群里第 ${num} 个\n${slept ? "睡了 " + duration(seconds) + "，" : ""}${broken ? "重新开始，" : ""}连续打卡 ${streak} 天！\n${Random.pick(config.morningPrompts) ?? "早上好！"}${hint}`;
+    return `${Random.pick(config.morningPrompts) ?? "早呀"}\n${slept ? "睡了 " + duration(seconds) + "，" : ""}${broken ? "从今天重新算，" : ""}连续打卡 ${streak} 天\n群里第 ${num} 个说早安，全服第 ${rank} 个${hint}`;
   });
 }
 
@@ -60,7 +67,7 @@ export async function get_night(ctx: Context, config: Config, uid: string, gid: 
   return ctx.harbor.write(["sleep"], async (db) => {
     const time = moment().tz(config.timezone);
     if (config.nightEnable && !isTimeInNightRange(config.timezone, time, config.nightStartHour, config.nightEndHour)) {
-      return `现在是 ${time.hour()} 点，晚安打卡时段为 ${config.nightStartHour}～${config.nightEndHour} 点哦。`;
+      return `这个点就晚安？那我先把它存草稿箱里\n晚安从 ${config.nightStartHour} 点记到次日 ${config.nightEndHour} 点前，这次没记上`;
     }
     const [record] = await db.get("sleep_user", uid);
     const user = record ?? (await db.create("sleep_user", { user_id: uid }));
@@ -75,12 +82,17 @@ export async function get_night(ctx: Context, config: Config, uid: string, gid: 
       night &&
       (wakeDay(time) === wakeDay(night) || time.diff(night, "hours") < config.goodSleepInterval)
     ) {
-      return "这一晚已经打过卡啦，好梦～";
+      return Random.pick([
+        "你上次说晚安的时候，我还真信了",
+        "晚安²。次数还是一次，祝福可以叠加",
+        "原来刚才那句是预告片，这回真睡了？",
+        "打卡记过了。这句我就当你在给上一句盖被子了"
+      ]);
     }
     const morning = user.morning_time && moment(user.morning_time).tz(config.timezone);
     const active = morning && time.diff(morning, "seconds");
     if (!config.deepSleepEnable && active !== null && active < config.deepSleepInterval * 3600) {
-      return "这是要睡回笼觉吗？要不再玩一会吧...";
+      return "回笼觉呀？说完早安满 " + config.deepSleepInterval + " 小时才能记晚安";
     }
     const [group] = await db.get("sleep_group", gid);
     const num = (group?.night_count ?? 0) + 1;
@@ -98,9 +110,9 @@ export async function get_night(ctx: Context, config: Config, uid: string, gid: 
     const hint = await ctx.harbor.greet(db, platform, gid, uid, "night", wakeDay(time), 0);
     const activity =
       active !== null && active >= 0 && active < 86400 && (!night || morning?.isAfter(night))
-        ? "活动了 " + duration(active) + "，"
+        ? "离你那声早安过去了 " + duration(active) + "\n"
         : "";
-    return `你是第 ${rank} 个睡觉哒，群里第 ${num} 个\n${activity}${Random.pick(config.nightPrompts) ?? "好梦！"}${hint}`;
+    return `${Random.pick(config.nightPrompts) ?? "晚安"}\n${activity}群里第 ${num} 个说晚安，全服第 ${rank} 个${hint}`;
   });
 }
 

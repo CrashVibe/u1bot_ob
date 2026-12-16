@@ -1,0 +1,17 @@
+diff --git a/lib/index.js b/lib/index.js
+index 4a61f4bf9481f5a4ab1ed98af818eb30030108ce..f32620040fd4262e8637bc34a26205e762f82623 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -67,10 +67,10 @@ function apply(ctx, config) {
+         return async ({ session }) => {
+             const dir = __dirname + '/' + imageDir;
+             const name = getRandomImage(dir);
+-            await session.send(`正在为你找好${type}的……`);
++            await session.send(type === "吃" ? "等下，我把「随便」从菜单里划掉" : "等下，我摇一个。说的是骰子，不是可乐");
+             //等待1s，防止图片发送过快
+             await new Promise(resolve => setTimeout(resolve, 1000));
+-            return (0, koishi_1.h)('quote', { id: session.messageId }) + `${config.botname}推荐你${type}：\n✨${name}✨${(0, koishi_1.h)('image', { url: (0, node_url_1.pathToFileURL)(dir + '/' + name + '.jpg') })}`;
++            return (0, koishi_1.h)('quote', { id: session.messageId }) + `今天${type}「${name}」\n${(0, koishi_1.h)('image', { url: (0, node_url_1.pathToFileURL)(dir + '/' + name + '.jpg') })}`;
+         };
+     }
+     ctx.command('今天吃什么', `让${config.botname}帮你推荐好吃的！`)

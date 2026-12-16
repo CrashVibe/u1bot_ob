@@ -87,11 +87,11 @@ async function signMusicCard(ctx: Context, result: Result): Promise<string> {
 
 const translations = {
   zh: {
-    "music.not-found": "未找到相关音乐",
-    "music.error": "获取音乐信息时出错",
-    "music.searching": "正在搜索音乐...",
-    "music.usage": "使用方法：点歌 <歌曲名称>",
-    "music.unsupported-platform": "当前平台不支持发送音乐卡片"
+    "music.not-found": "歌没搜到，先别让我清唱，报个歌手名再试试",
+    "music.error": "这首歌我没拿到，等会儿再点一次吧",
+    "music.searching": "等下，我找找这首歌",
+    "music.usage": "麦递过来了，歌名呢？发「点歌 歌名」就行",
+    "music.unsupported-platform": "这里发不了音乐卡片"
   },
   en: {
     "music.not-found": "No music found",
@@ -245,9 +245,9 @@ export function apply(ctx: Context, config: Config) {
   }
 
   ctx
-    .command("点歌 <keyword:text>")
+    .command("点歌 <歌名:text>", "点一首歌，别点我清唱")
     .alias("music")
-    .usage("music.usage")
+    .usage((session) => session.text("music.usage"))
     .action(async ({ session }, keyword) => {
       if (!session) return;
       if (!keyword?.trim()) {

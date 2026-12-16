@@ -56,45 +56,26 @@ export const Config: Schema<Config> = Schema.object({
     .description("触发晚安的关键词"),
   morningPrompts: Schema.array(Schema.string())
     .default([
-      "元气满满的一天开始啦！ (/▽＼)",
-      "迎接美好的一天吧！ (￣▽￣)~*",
-      "今天也要干劲满满哦~ (๑•̀ㅂ•́)و✧",
-      "今天也要加油哦！ (ง •_•)ง",
-      "早安～今天是充满希望的一天呢！ (ﾟ∀ﾟ)/",
-      "阳光这么好，心情也要像阳光一样灿烂哦~ (´▽`)",
-      "新的一天，新的开始！ ᕙ(⇀‸↼‰)ᕗ",
-      "早起的鸟儿有虫吃，早起的你有好运哦~ (◕‿◕)♡",
-      "起床啦起床啦～美好的一天在等着你呢！ (≧∇≦)/",
-      "Morning sunshine~ 愿你的一天像阳光一样温暖！ (´∀`*)ゞ",
-      "今天的你一定会很棒的！加油加油~ ᕦ(ò_óˇ)ᕤ",
-      "早安安~ 记得要好好吃早餐哦！ (｡◕‿◕｡)",
-      "新的一天开始了！今天要做什么有趣的事呢～ (☆▽☆)",
-      "おはよう！今日も一日よろしくお願いします~ (｡･ω･｡)ﾉ♡",
-      "早安呀~ 今天的空气都特别清新呢！ (^◡^)っ",
-      "一日之计在于晨，今天也要元气满满哦！ ヾ(≧▽≦*)o"
+      "早呀，是早八的早，还是早知道就再睡五分钟的早",
+      "早呀，替我跟被窝说一声，放人",
+      "早早，你先醒着，脑子可以晚点到",
+      "早安，今天的你比明天的你早起了一整天",
+      "人醒了，枕头那边怎么说",
+      "早呀，闭着眼打的也算，我不查",
+      "早，今天也请多多关照，数学题除外",
+      "好，算你起了。至于起没起床，我没问"
     ])
     .description("早安提示语"),
   nightPrompts: Schema.array(Schema.string())
     .default([
-      "很累了罢~(。-ω-)zzz",
-      "祝你有个好梦～(￣o￣) . z Z",
-      "晚安(∪｡∪)｡｡｡zzz",
-      "おやすみなさい～(´-ω-)`~*",
-      "睡个好觉哦 (˘ω˘)ｽﾞﾔｧ…",
-      "今天辛苦啦～好好休息，明天继续加油！ (´∀`)ノ~",
-      "夜深了，该让身心都放松下来了呢~ (｡･ω･｡)ﾉ♡",
-      "愿你在梦里遇见最美好的事情～ (´-ω-`)zzz",
-      "Good night~ 让疲惫随着夜风飘走吧！ (´-ω-`)zzz",
-      "月亮都困了，你也该睡觉觉啦~ (´-ω-`)zzz",
-      "晚安安～希望你做个甜甜的梦！ (´-ω-`)zzz",
-      "一天的忙碌结束了，现在是属于你的休息时间~ (´-ω-`)zzz",
-      "Sleep tight～ 愿星星为你点亮美梦！ (´-ω-`)zzz",
-      "慢慢闭上眼睛，让今天的美好伴你入眠~ (˘▾˘)~",
-      "夜安~ 记得盖好小被子哦！ (｡◕‿◕｡)ﾉ",
-      "今天也很棒呢！现在就安心地休息吧~ ♪(´▽`)",
-      "お疲れ様～今夜もゆっくり休んでね！ (´-ω-`)zzz",
-      "放下手机，放下烦恼，好好睡一觉吧~ (◡ ω ◡)",
-      "晚安，愿你的梦境比现实更美丽~ (´-ω-`)zzz"
+      "晚安，今晚的梦记得开自动保存",
+      "晚安。「再刷最后一个」这个视频我怎么没搜到过",
+      "晚安，今天先存档，明天接着玩",
+      "晚安，我把这条消息放轻一点",
+      "晚安，闹钟响之前都算自由活动",
+      "晚安，祝你梦里抽卡不歪，醒了也不歪",
+      "今天辛苦了，晚安。明天的事归明天那个你管",
+      "睡吧睡吧，今晚不留作业"
     ])
     .description("晚安提示语")
 });
@@ -103,8 +84,8 @@ export async function apply(ctx: Context, config: Config) {
   applyModel(ctx);
   applycron(ctx, config);
   for (const [name, desc, checkIn, greetings] of [
-    ["morning", "早安消息打卡", get_morning, ["早", ...config.MORNING_MESSAGES]],
-    ["night", "晚安消息打卡", get_night, ["晚", ...config.NIGHT_MESSAGES]]
+    ["morning", "先打早安卡，起床这事可以再商量", get_morning, ["早", ...config.MORNING_MESSAGES]],
+    ["night", "说声晚安，给群里留块梦境碎片", get_night, ["晚", ...config.NIGHT_MESSAGES]]
   ] as const) {
     const pattern = greetings
       .filter(Boolean)
@@ -122,7 +103,7 @@ export async function apply(ctx: Context, config: Config) {
       });
   }
 
-  ctx.command("早晚安统计", "查看早晚安统计信息").action(async ({ session }) => {
+  ctx.command("早晚安统计", "看本群早晚安次数，跟全服比一比").action(async ({ session }) => {
     if (!session) {
       throw new Error("无法获取会话信息");
     }
@@ -130,7 +111,7 @@ export async function apply(ctx: Context, config: Config) {
     const statsUid: string | undefined = session.userId;
     const statsMsgId: string | undefined = session.messageId;
     if (!statsGid || !statsUid || !statsMsgId) {
-      return h.quote(session.messageId ?? "") + "只能在群聊中使用早晚安统计哦～";
+      return h.quote(session.messageId ?? "") + "想看哪个群的打卡，就去那个群发「早晚安统计」";
     }
     const sgid: string = statsGid;
     const smsgId: string = statsMsgId;
@@ -138,31 +119,21 @@ export async function apply(ctx: Context, config: Config) {
     const today = moment().tz(config.timezone).format("YYYY年MM月DD日");
     return (
       h.quote(smsgId) +
-      (`✨ 今日睡眠统计 (${today}) ✨\n` +
-        `╔═══════════\n` +
-        `║ 全服统计:\n` +
-        `║  早安次数: ${result.morning_count.toString().padStart(6)}\n` +
-        `║  晚安次数: ${result.night_count.toString().padStart(6)}\n` +
-        `║  正在睡觉: ${result.sleeping_count.toString().padStart(6)}\n` +
-        `║  已经起床: ${result.getting_up_count.toString().padStart(6)}\n` +
-        `╠═══════════\n` +
-        `║ 本群统计:\n` +
-        `║  早安次数: ${result.group_morning_count.toString().padStart(6)}\n` +
-        `║  晚安次数: ${result.group_night_count.toString().padStart(6)}\n` +
-        `║  早安占比: ${(result.morning_percent * 100).toFixed(2).padStart(6)}%\n` +
-        `║  晚安占比: ${(result.night_percent * 100).toFixed(2).padStart(6)}%\n` +
-        `╚═══════════`)
+      `${today}，这个群里有 ${result.group_morning_count} 声早安、${result.group_night_count} 声晚安\n` +
+      `占全服早安的 ${(result.morning_percent * 100).toFixed(2)}%，晚安的 ${(result.night_percent * 100).toFixed(2)}%\n` +
+      `全服 · 早安 ${result.morning_count} 次，晚安 ${result.night_count} 次\n` +
+      `${result.getting_up_count} 人打了早安卡，还有 ${result.sleeping_count} 人说完晚安没来报到`
     );
   });
 
-  ctx.command("我的作息", "查看个人作息统计").action(async ({ session }) => {
+  ctx.command("我的作息", "翻翻你说过的早晚安，按打卡算睡了多久").action(async ({ session }) => {
     if (!session || !session.userId) {
       throw new Error("无法获取用户信息");
     }
 
     const stats = await get_user_sleep_stats(ctx, session.userId);
     if (!stats) {
-      return h.quote(session.messageId) + "还没有打卡记录呢～从现在开始吧！";
+      return h.quote(session.messageId) + "我还没记到你的作息，起床说「早安」，睡前说「晚安」就行";
     }
 
     const totalSleepHours = Math.floor(stats.total_sleep_time / 3600);
@@ -170,33 +141,14 @@ export async function apply(ctx: Context, config: Config) {
     const weeklySleepHours = Math.floor(stats.weekly_sleep_time / 3600);
     const weeklySleepMinutes = Math.floor((stats.weekly_sleep_time % 3600) / 60);
 
+    const clock = (date: Date | null) => (date ? moment(date).tz(config.timezone).format("HH:mm:ss") : "还没打卡");
     return (
       h.quote(session.messageId) +
-      (`你的个人作息统计\n` +
-        `╔═══════════\n` +
-        `║ 打卡成绩:\n` +
-        `║  早安次数: ${stats.total_morning_count.toString().padStart(5)}\n` +
-        `║  晚安次数: ${stats.total_night_count.toString().padStart(5)}\n` +
-        `║  连续打卡: ${stats.consecutive_days.toString().padStart(5)} 天\n` +
-        `╠═══════════\n` +
-        `║ 累计睡眠:\n` +
-        `║  总时长: ${totalSleepHours.toString().padStart(3)}小时${totalSleepMinutes.toString().padStart(2)}分\n` +
-        `╠═══════════\n` +
-        `║ 本周数据:\n` +
-        `║  早安次数: ${stats.weekly_morning_count.toString().padStart(5)}\n` +
-        `║  晚安次数: ${stats.weekly_night_count.toString().padStart(5)}\n` +
-        `║  睡眠总时: ${weeklySleepHours.toString().padStart(3)}小时${weeklySleepMinutes.toString().padStart(2)}分\n` +
-        `║  最早早安: ${
-          stats.weekly_earliest_morning_time
-            ? moment(stats.weekly_earliest_morning_time).tz(config.timezone).format("HH:mm:ss")
-            : "暂无"
-        }\n` +
-        `║  最晚晚安: ${
-          stats.weekly_latest_night_time
-            ? moment(stats.weekly_latest_night_time).tz(config.timezone).format("HH:mm:ss")
-            : "暂无"
-        }\n` +
-        `╚═══════════`)
+      `我记下了你 ${stats.total_morning_count} 次早安、${stats.total_night_count} 次晚安\n` +
+      `早安连续打卡 ${stats.consecutive_days} 天，按打卡算一共睡了 ${totalSleepHours} 小时 ${totalSleepMinutes} 分\n\n` +
+      `这周 · 早安 ${stats.weekly_morning_count} 次，晚安 ${stats.weekly_night_count} 次\n` +
+      `这周睡了 ${weeklySleepHours} 小时 ${weeklySleepMinutes} 分\n` +
+      `最早的早安：${clock(stats.weekly_earliest_morning_time)}\n最晚的晚安：${clock(stats.weekly_latest_night_time)}`
     );
   });
 }

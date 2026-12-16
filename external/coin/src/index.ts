@@ -39,23 +39,23 @@ export default class Coin extends Service {
 
   async start() {
     await applyModel(this.ctx);
-    this.ctx.command("次元币", "查看你的次元币余额").action(async ({ session }) => {
+    this.ctx.command("次元币", "查余额，数到最后一枚也不收手续费").action(async ({ session }) => {
       if (!session || !session.userId) {
         throw new Error("会话对象不存在");
       }
       const coinnum = await this.getCoin(session.userId);
-      return h.quote(session.messageId) + `你当前的次元币余额为：${coinnum}`;
+      return h.quote(session.messageId) + `你还有 ${coinnum} 次元币`;
     });
 
     // 转账命令
-    this.ctx.command("转账", "转账给其他用户").action(async ({ session }) => {
+    this.ctx.command("转账", "给群友转次元币，手续费 1%，至少 1 币").action(async ({ session }) => {
       if (!session?.userId) throw new Error("会话对象不存在");
 
       const elements = session.elements || [];
       const ats = elements.filter((el) => el.type === "at");
-      if (ats.length !== 1) return "请@一个要转账的用户，格式：转账 @用户 金额";
+      if (ats.length !== 1) return "要转给谁呀？发「转账 @群友 金额」，一次只 @ 一个人";
       const targetId = ats[0]!.attrs.id;
-      if (targetId === session.userId) return "不能给自己转账哦～";
+      if (targetId === session.userId) return "左口袋转右口袋，还想让我赚你手续费？不转";
 
       // 从解析后的元素中提取文本内容（排除 at 元素），避免原始 @mention 文本干扰金额解析
       const atsIndex = elements.findIndex((el) => el.type === "at");
@@ -66,7 +66,7 @@ export default class Coin extends Service {
         .join("")
         .trim();
       const amount = parseInt(amountText);
-      if (isNaN(amount) || amount <= 0 || !Number.isInteger(amount)) return "请输入正确的转账金额（正整数）";
+      if (isNaN(amount) || amount <= 0 || !Number.isInteger(amount)) return "金额填大于 0 的整数就行";
 
       const fee = Math.max(1, Math.ceil(amount * 0.01));
       const totalCost = amount + fee;
@@ -75,7 +75,7 @@ export default class Coin extends Service {
       if (balance < totalCost) {
         return (
           h.quote(session.messageId) +
-          `余额不足！当前余额：${balance} 次元币，需要：${totalCost} 次元币（含 ${fee} 手续费）`
+          `还差 ${totalCost - balance} 次元币，没转出去\n余额 ${balance}，这笔共要 ${totalCost}，含手续费 ${fee}`
         );
       }
 
@@ -86,28 +86,29 @@ export default class Coin extends Service {
           throw new Error("转账入账失败");
         return true;
       });
-      if (!transferred) return "余额不足。";
+      if (!transferred) return "余额不够了，这笔没转出去";
 
       const newBalance = await this.getCoin(session.userId);
       return (
         h.quote(session.messageId) +
-        `转账成功！向 ${h("at", { id: targetId })} 转账 ${amount} 次元币（手续费 ${fee} 次元币），余额 ${newBalance} 次元币`
+        `给 ${h("at", { id: targetId })} 转了 ${amount} 次元币\n手续费 ${fee} 次元币，还剩 ${newBalance} 次元币`
       );
     });
 
-    this.ctx.command("发红包 <total:number> <count:number>", "发群红包").action(async ({ session }, total, count) => {
+    this.ctx.command("发红包 <总金额:number> <份数:number>", "把次元币分给群友，手气我不负责").action(async ({ session }, total, count) => {
       if (!session?.userId) throw new Error("会话对象不存在");
-      if (!session.guildId) return "红包只能在群聊中发送哦～";
+      if (!session.guildId) return "在这儿发就只有我能抢了。去群里发吧";
 
-      if (count < 2 || count > 50) return "红包份数必须在 2-50 之间";
-      if (total < count) return `总金额（${total}）不能少于份数（${count}），每份至少 1 次元币`;
+      if (count < 2 || count > 50) return "一个红包能分 2 到 50 份";
+      if (total < count) return `${total} 次元币不够分成 ${count} 份，每份至少得有 1 次元币`;
 
       const balance = await this.getCoin(session.userId);
       if (balance < total) {
-        return h.quote(session.messageId) + `余额不足！当前余额：${balance} 次元币，需要：${total} 次元币`;
+        return h.quote(session.messageId) + `你还有 ${balance} 次元币，不够发 ${total} 次元币的红包`;
       }
 
-      if (!(await this.adjustCoin(session.userId, -total, `发红包（${total}币/${count}份）`))) return "余额不足。";
+      if (!(await this.adjustCoin(session.userId, -total, `发红包（${total}币/${count}份）`)))
+        return "余额不够了，红包没发出去";
 
       const amounts = splitRedPacket(total, count);
 
@@ -127,13 +128,13 @@ export default class Coin extends Service {
 
       return (
         h.quote(session.messageId) +
-        `[红包] ${h("at", { id: session.userId })} 发了一个红包！总金额 ${total} 次元币，共 ${count} 份。回复「抢」来抢红包！`
+        `${h("at", { id: session.userId })} 发红包了！${total} 次元币分 ${count} 份\n想要就发「抢」`
       );
     });
 
-    this.ctx.command("抢", "抢红包").action(async ({ session }) => {
+    this.ctx.command("抢", "抢群红包，拼手速的时候到了").action(async ({ session }) => {
       if (!session?.userId) throw new Error("会话对象不存在");
-      if (!session.guildId) return "红包只能在群聊中抢哦～";
+      if (!session.guildId) return "红包在哪个群发的，就去那个群发「抢」";
 
       const now = new Date();
 
@@ -154,7 +155,7 @@ export default class Coin extends Service {
 
       const validPackets = packets.filter((p) => p.remaining_count > 0 && new Date(p.expired_at) >= now);
 
-      if (validPackets.length === 0) return "当前群没有可抢的红包～";
+      if (validPackets.length === 0) return "手速是够了，红包还没跟上。现在群里没包可抢";
 
       const available: typeof validPackets = [];
       for (const pkt of validPackets) {
@@ -165,7 +166,7 @@ export default class Coin extends Service {
         if (records.length === 0) available.push(pkt);
       }
 
-      if (available.length === 0) return "你已经抢过当前群的所有红包啦～";
+      if (available.length === 0) return "你都领过了，换只手也不算新用户";
 
       const pkt = available[Math.floor(Math.random() * available.length)]!;
 
@@ -195,7 +196,7 @@ export default class Coin extends Service {
 
       return (
         h.quote(session.messageId) +
-        `${h("at", { id: session.userId })} 抢到了 ${amount} 次元币！(红包来自 ${h("at", { id: pkt.sender })}) [剩余${newCount}份]`
+        `${h("at", { id: session.userId })} 抢到了 ${amount} 次元币！\n${h("at", { id: pkt.sender })} 的红包${newCount ? "还剩 " + newCount + " 份" : "刚好抢完"}`
       );
     });
   }

@@ -25,14 +25,14 @@ class Fortune extends Service {
 
   start(): Awaitable<void> {
     this.ctx
-      .command("运势", "获取今日运势 (每天刷新)")
+      .command("运势", "每天一签，顺便领次元币，鱼也吃这套")
       .alias("今日运势")
       .action(async ({ session }) => {
         if (!session || !session.userId) {
           throw new Error("会话对象不存在");
         }
         const result = await get_user_fortune_display(this.ctx, this.config, session.userId);
-        return h.quote(session.messageId) + (result ?? "未能获取到今日运势。");
+        return h.quote(session.messageId) + (result ?? "这回没抽到签，等会儿再试试");
       });
   }
 

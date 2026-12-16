@@ -65,11 +65,20 @@ export async function report(ctx: Context, group: string, auto = false) {
   const time = now();
   const start = time.clone().startOf("isoWeek");
   const rows = await ctx.database.get("harbor_log", { room: group, at: { $gte: start.toDate(), $lt: time.toDate() } });
-  if (!rows.length) return auto ? null : "本周还没有渔港记录。";
+  if (!rows.length) return auto ? null : "这周的群报我写完了标题，正文还得靠你们打卡、钓鱼";
   const range = start.format("MM.DD") + " — " + time.format("MM.DD HH:mm");
   const names = await ctx.database.get("harbor_display", { room: group });
   const data = digest(rows, new Map(names.map((x) => [x.user, x.nick])));
-  let comment = data.stats[0][1] ? "潮水有来有去，图鉴里的鱼不会游走。" : "鱼竿都晾干了，谁来试试第一竿？";
+  const [[, caught], [, rotten], [, mornings], [, nights]] = data.stats;
+  let comment = !caught
+    ? "本周全群一致通过休渔决议。鱼投的票"
+    : rotten > caught / 2
+      ? "下周咱换个地方钓吧，这片海可能得先看保质期"
+      : nights > mornings
+        ? `晚安比早安多了 ${nights - mornings} 次，建议分几根鱼竿去被窝捞人`
+        : mornings > nights
+          ? "早安比晚安还多，你们是不是偷偷在别的群睡觉"
+          : "这周钓上来的鱼里，暂时没有一条自称是自愿的";
   if (auto) {
     try {
       const note = await ctx.serial("harbor/comment", data.summary);
@@ -96,20 +105,20 @@ export async function report(ctx: Context, group: string, auto = false) {
 
 export function reports(ctx: Context) {
   ctx
-    .command("每周群报 [操作]", "查看本周群报，管理员可开启或关闭周日推送")
+    .command("每周群报 [操作]", "看看这周的渔获、打卡和梦境结局")
     .alias("群报")
     .action(async ({ session }, arg) => {
-      if (!session?.guildId || !session.channelId || session.isDirect) return "请在群内使用。";
+      if (!session?.guildId || !session.channelId || session.isDirect) return "想看哪个群的周报，就去那个群发「群报」";
       const group = room(session.platform, session.guildId);
       if (!arg) return (await report(ctx, group)) ?? "";
       if (!["开启", "关闭"].includes(arg))
-        return "「每周群报 开启/关闭」管理周日 21 点推送，开启后会用匿名统计生成 AI 短评。";
+        return "发「每周群报」就能看\n管理员发「每周群报 开启」或「每周群报 关闭」管推送，周日 21 点发，AI 短评只用匿名统计";
       if (!session.event.member?.roles?.some((role) => ["admin", "owner"].includes(role.id)))
-        return "仅群管理员可以设置。";
+        return "推送得群主或管理员来改，你直接发「群报」就能看";
       if (arg === "关闭") await ctx.database.remove("harbor_report", group);
       else
         await ctx.database.upsert("harbor_report", [{ room: group, sid: session.bot.sid, channel: session.channelId }]);
-      return "每周群报推送已" + arg;
+      return arg === "开启" ? "好，周日 21 点我来发群报，AI 短评只用匿名统计" : "推送关了，想看的时候发「群报」就行";
     });
 
   ctx.cron("0 * * * *", async () => {

@@ -27,7 +27,7 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
 
   const group = ctx.harbor.room(session.platform, session.guildId);
   const prefs = await ctx.harbor.preferences(ctx.database, group);
-  if (prefs.get(session.userId) === false) return "你已退出关系玩法。";
+  if (prefs.get(session.userId) === false) return "你已经退出了，想再玩就发「关系设置 开启」";
   const rate = Math.random() * 100;
   if (rate > config.successRate) {
     await ctx.database.create("waifu_relationships", {
@@ -36,7 +36,7 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
       waifu_id: null,
       married_at: new Date()
     });
-    return "* " + Random.pick(config.noWaifuMessages);
+    return Random.pick(config.noWaifuMessages);
   }
 
   // 当前已持有的对象，用于排除重复迎娶
@@ -50,24 +50,23 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
   // 看看有没有喜欢的
   const at_users = getAtUsers(session);
   if (at_users.length > 1) {
-    return "不要那么渣！一次只能一个对象啊喂";
+    return "你这是来结婚还是来拉讨论组的？一次只 @ 一个人";
   } else if (at_users.length === 1) {
     const target = at_users[0];
-    if (!target) return "未找到目标用户";
-    if (prefs.get(target) === false) return "对方已退出关系玩法。";
+    if (!target) return "我没看清你选了谁，再 @ 一下吧";
+    if (prefs.get(target) === false) return "对方已经退出了，咱们换个人吧";
     if (target === session.userId) {
-      return "自己跟自己...这也太自恋了吧";
+      return "你俩确实挺般配，连 QQ 号都一样。换个人 @ 吧";
     }
     if (existing_target_ids.has(target)) {
-      return "你已经娶过这个人了，不许重复迎娶啦～";
+      return "结婚证还要正反面各办一张？你俩已经是一对了";
     }
     // 计算成功率
     const rate = Math.random() * 100;
     if (rate < config.atSuccessRate) {
       target_id = target;
     } else {
-      msg.push(h.text("看来你的运气不太好，没能成功娶到心上人"));
-      msg.push(h.text("不过...我给你找了新的 CP ！"));
+      msg.push(h.text("你点的那位没抽中，缘分给你调剂了"));
     }
   }
 
@@ -79,7 +78,7 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
       (id) => id !== session.userId && !existing_target_ids.has(id) && prefs.get(id) !== false
     );
     if (filtered_candidates.length === 0) {
-      return "看起来你已经娶遍全群了...也挺好的～";
+      return "名单翻到底了，再翻就到群公告了。暂时没别人能配了";
     }
 
     target_id = Random.pick(filtered_candidates);
@@ -91,18 +90,18 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
   const member = await session.bot.getGuildMember(guild, target);
   const result = await ctx.harbor.write([group], async (db) => {
     const current = await ctx.harbor.preferences(db, group);
-    if (current.get(owner) === false || current.get(target) === false) return "已退出关系玩法。";
+    if (current.get(owner) === false || current.get(target) === false) return "有人退出了，这次没配成";
     const held = await db.get("waifu_relationships", {
       married_at: { $gte: ctx.harbor.today() },
       group_id: guild,
       owner_id: owner,
       is_married: true
     });
-    if (held.some((x) => x.waifu_id === target)) return "你已经娶过这个人了。";
+    if (held.some((x) => x.waifu_id === target)) return "你俩已经是一对了，我记着呢";
     const n = held.filter((x) => x.waifu_id !== null).length;
     const cost = n < config.marryFreeCount ? 0 : config.marryFineBase * 2 ** (n - config.marryFreeCount);
     if (cost > 0 && !(await ctx.coin.adjustCoin(owner, -cost, "迎娶第 " + (n + 1) + " 个对象的聘礼", db))) {
-      return "聘礼需要 " + cost + " 枚次元币，余额不足。";
+      return `这次聘礼要 ${cost} 次元币，你的余额还不够`;
     }
     await db.create("waifu_relationships", {
       group_id: guild,
@@ -115,14 +114,14 @@ export async function select_waifu(ctx: Context, session: Session, config: Confi
   });
   if (typeof result === "string") return result;
   const cost = result;
-  msg.push(h.text("你的 CP 是！"));
+  msg.push(h.text("当当当，你今天的对象是"));
   if (member.avatar) {
     msg.push(h.image(member.avatar));
   }
-  msg.push(h.text(`『${member.nick || member.user?.name}』!`));
+  msg.push(h.text(`「${member.nick || member.user?.name || target}」`));
   msg.push(h.text(Random.pick(config.happyEndMessages)));
   if (cost > 0) {
-    msg.push(h.text(`（这次花费了 ${cost} 枚次元币的聘礼）`));
+    msg.push(h.text(`这次聘礼扣了 ${cost} 次元币`));
   }
 
   return msg.join("\n");
@@ -145,15 +144,15 @@ export async function divorce_waifu(ctx: Context, session: Session, config: Conf
   if (target_id) {
     relationship = await get_relationship_between(ctx, session.guildId, session.userId, target_id);
     if (!relationship) {
-      return "你和对方之间目前没有这段关系哦";
+      return "我把图谱放大了看，你俩中间真没那根线";
     }
   } else {
     const relationships = await get_active_relationships_for_user(ctx, session.guildId, session.userId);
     if (relationships.length === 0) {
-      return "你今天是单身狗，离什么婚？";
+      return "你现在是单身呀，难道是想跟被窝分居？";
     }
     if (relationships.length > 1) {
-      return "你现在有多个对象，请 @ 指定要和谁离婚哦～";
+      return "你这儿是道选择题，发「离婚」时得 @ 一位";
     }
     relationship = relationships[0]!;
   }
@@ -166,17 +165,17 @@ export async function divorce_waifu(ctx: Context, session: Session, config: Conf
   if (!cooldownPassed) {
     marriedCount = (await get_relationships_involving(ctx, session.guildId, session.userId)).length;
     cost = config.divorceFine * 2 ** marriedCount;
-    isSuccess = await ctx.coin.adjustCoin(session.userId, -cost, `第 ${marriedCount} 次离婚罚款`); // 罚款，罚死你，渣男/女
+    isSuccess = await ctx.coin.adjustCoin(session.userId, -cost, `第 ${marriedCount} 次离婚罚款`);
     if (!isSuccess) {
-      return `离婚冷静期还没过呢...本次需要 ${cost} 次元币才能离婚，你的钱包不够你离啦`;
-    } // 琼 B 还想离婚？！
+      return `还在冷静期，现在离要 ${cost} 次元币，你的余额不够\n等冷静期过了就免费了`;
+    }
   }
 
   await ctx.database.set("waifu_relationships", { id: relationship.id }, { is_married: false });
 
   if (!cooldownPassed) {
     const coinLeft = await ctx.coin.getCoin(session.userId);
-    return `离婚冷静期还没过呢...不过你花费了 ${cost} 次元币（今日第 ${marriedCount} 次离婚）\n剩余 ${coinLeft} 次元币`;
+    return `你们这段关系解除了\n还在冷静期，扣了 ${cost} 次元币，还剩 ${coinLeft} 次元币`;
   }
 
   return Random.pick(config.divorceMessages);

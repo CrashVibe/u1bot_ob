@@ -74,28 +74,28 @@ export default class Harbor extends Service {
     const ctx = this.ctx;
     const db = ctx.database;
     reports(ctx);
-    const commands = [
-      "群梦境",
-      "今日海况",
-      "鱼类图鉴",
-      "我的成就",
-      "群水族馆",
-      "我的水族馆",
-      "双人纪念馆",
-      "榜单展示",
-      "本周榜",
-      "本月榜",
-      "关系设置",
-      "今日搭子",
-      "群友关系",
-      "群友图鉴",
-      "默契测试",
-      "约会",
-      "双人钓鱼"
-    ];
-    for (const cmd of commands) {
-      ctx.command(cmd + " [选项:text]", "渔港 · " + cmd).action(async ({ session }, arg) => {
-        if (!session?.guildId || !session.userId || session.isDirect) return "请在群内使用。";
+    const commands = {
+      群梦境: "看看昨晚全群做的梦拼起来是什么",
+      今日海况: "看今天去哪钓、交什么鱼，还差几竿出印记",
+      鱼类图鉴: "查鱼的编号、初见和最长纪录，卖掉也算",
+      我的成就: "翻翻你的勋章、菜谱、印记和梦境碎片",
+      群水族馆: "看全群捐的鱼，不收门票",
+      我的水族馆: "看自己收藏的鱼和搭子送的礼物",
+      双人纪念馆: "重温你和搭子的合钓战绩",
+      榜单展示: "周榜、月榜和群报要不要署名，你说了算",
+      本周榜: "从周一起，谁起得勤，谁钓得勤",
+      本月榜: "从月初算起，查本群早安和钓鱼排名",
+      关系设置: "决定要不要参加双人玩法、留下共同记录",
+      今日搭子: "找个搭子，两个人都排队才开局",
+      群友关系: "翻翻你跟群友的旧账，只算一起玩的那种",
+      群友图鉴: "看看谁跟你从初遇玩成了老搭档",
+      默契测试: "两个人各选一次，禁止串供",
+      约会: "你和搭子各发一次，剩下的交给剧情",
+      双人钓鱼: "搭子各甩一竿，纪念鱼只展不卖"
+    };
+    for (const [cmd, description] of Object.entries(commands)) {
+      ctx.command(cmd + " [选项:text]", description).action(async ({ session }, arg) => {
+        if (!session?.guildId || !session.userId || session.isDirect) return "这个得在群里玩，去群里发给我吧";
         const group = room(session.platform, session.guildId);
         const user = session.userId;
         if (cmd === "群梦境") return dream(db, group, user);
@@ -105,13 +105,13 @@ export default class Harbor extends Service {
         if (cmd === "榜单展示") {
           if (arg === "关闭") {
             await db.remove("harbor_display", { room: group, user });
-            return "本群周期榜和群报不再显示你的昵称。";
+            return "关好了，以后这个群的周榜、月榜和群报都不写你的昵称";
           }
-          if (arg !== "开启") return "「榜单展示 开启」同意在本群周期榜、群报纪录中显示当前昵称，默认关闭。";
+          if (arg !== "开启") return "默认不署名。想在这个群的周榜、月榜和群报上用现在的昵称，就发「榜单展示 开启」";
           const nick = (session.event.member?.nick || session.event.user?.name || "").trim().slice(0, 12);
-          if (!nick) return "未获取到昵称。";
+          if (!nick) return "我没读到你的昵称，这次没改";
           await db.upsert("harbor_display", [{ room: group, user, nick }]);
-          return "已允许本群周期榜和群报展示昵称，随时可发「榜单展示 关闭」。";
+          return "好，这个群的周榜、月榜和群报会写上你的昵称\n不想显示了就发「榜单展示 关闭」";
         }
         if (cmd === "本周榜" || cmd === "本月榜") {
           const start = now()
@@ -130,10 +130,12 @@ export default class Harbor extends Service {
                   .slice(0, 3)
                   .map(([id, n]) => (names.has(id) ? h.escape(names.get(id)!) + " " : "") + n)
                   .join(" / ") || "暂无") +
-                (rank < 0 ? " · 我未上榜" : ` · 我第 ${rank + 1} 名（${entries[rank]![1]} 次）`)
+                (rank < 0 ? " · 你还没上榜" : ` · 你第 ${rank + 1} 名（${entries[rank]![1]} 次）`)
             );
           }
-          return lines.join("\n") + "\n昵称默认隐藏 · 榜单展示 开启";
+          return (
+            lines.join("\n") + (names.has(user) ? "\n想隐藏昵称就发「榜单展示 关闭」" : "\n想署名就发「榜单展示 开启」")
+          );
         }
         if (cmd === "双人纪念馆") {
           const rows = await db.get(
@@ -141,7 +143,10 @@ export default class Harbor extends Service {
             { room: group, kind: "duo", state: "done", $or: [{ user }, { peer: user }] },
             { limit: 10, sort: { id: "desc" } }
           );
-          return rows.map((x) => x.day + " " + x.item).join("\n") || "试试「双人钓鱼」。";
+          return (
+            rows.map((x) => x.day + " " + x.item).join("\n") ||
+            "馆里目前只有开馆剪彩用的剪刀\n和搭子各发一次「双人钓鱼」试试"
+          );
         }
         if (cmd === "群水族馆" || cmd === "我的水族馆") {
           const rows = await db.get(
@@ -160,11 +165,16 @@ export default class Harbor extends Service {
             },
             { sort: { size: "desc" }, limit: 12 }
           );
-          return cmd + " · 最长十二尾\n" + list(rows);
+          if (!rows.length)
+            return cmd === "群水族馆"
+              ? "目前唯一的展品是水，免门票\n从「鱼类图鉴」挑一条，发「捐鱼 编号」就能添条鱼"
+              : "你这缸水养得不错。鱼呢？\n从「鱼类图鉴」挑一条，发「收藏 编号」放进来";
+          return cmd + " · 按个头排，最多看 12 条\n" + list(rows);
         }
         if (cmd === "双人钓鱼") {
           const [channel] = await db.get("channel", { platform: session.platform, id: session.channelId });
-          if (channel && "fishing_switch" in channel && !channel.fishing_switch) return "本群已关闭钓鱼。";
+          if (channel && "fishing_switch" in channel && !channel.fishing_switch)
+            return "这个群把钓鱼关了，得找管理员打开";
         }
         return this.write([group], (tx) => social(tx, group, user, cmd, arg));
       });

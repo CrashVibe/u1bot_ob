@@ -23,7 +23,7 @@ export async function apply(ctx: Context, config: Config) {
   applyCron(ctx);
 
   ctx
-    .command("waifu", "娶一个群友做你的对象")
+    .command("waifu", "娶群友，月老上班到零点")
     .alias("娶群友")
     .action(async ({ session }) => {
       if (!session) throw new Error("会话对象不存在");
@@ -31,10 +31,10 @@ export async function apply(ctx: Context, config: Config) {
         throw new Error("会话对象缺少 userId");
       }
       if (!session.guildId) {
-        return h.quote(session.messageId) + "娶群友...当然只能在群里进行啦";
+        return h.quote(session.messageId) + "得去群里发「娶群友」，我才知道从哪儿挑人";
       }
       if (isAtBot(session)) {
-        return "不可以啦..."; // 不用 quote 增加真实感
+        return "月老可是编制内的，不参与分配";
       }
 
       return h.quote(session.messageId) + (await select_waifu(ctx, session, config));
@@ -42,16 +42,16 @@ export async function apply(ctx: Context, config: Config) {
 
   // 离婚
   ctx
-    .command("divorce", "和你的某个对象离婚")
+    .command("divorce", "解除一段关系，冷静期内要付次元币")
     .alias("离婚")
     .action(async ({ session }) => {
       if (!session) throw new Error("会话对象不存在");
       if (!session.guildId) {
-        return h.quote(session.messageId) + "离婚...当然只能在群里进行啦";
+        return h.quote(session.messageId) + "去你们结缘的群里发「离婚」就行";
       }
       const at_users = getAtUsers(session);
       if (at_users.length > 1) {
-        return h.quote(session.messageId) + "一次只能和一个人离婚啦";
+        return h.quote(session.messageId) + "一次只能解除一段关系，@ 一个人就好";
       }
 
       return h.quote(session.messageId) + (await divorce_waifu(ctx, session, config, at_users[0]));
@@ -59,13 +59,13 @@ export async function apply(ctx: Context, config: Config) {
 
   // 关系图谱
   ctx
-    .command("lovemap", "查看本群的婚姻关系图谱")
+    .command("lovemap", "看看本群今天的红线绕成了什么样")
     .alias("婚姻图谱")
     .alias("关系图谱")
     .action(async ({ session }) => {
       if (!session) throw new Error("会话对象不存在");
       if (!session.guildId) {
-        return h.quote(session.messageId) + "关系图谱...当然只能在群里查看啦";
+        return h.quote(session.messageId) + "想看哪个群的图谱，就去那个群发「婚姻图谱」";
       }
 
       const prefs = await ctx.harbor.preferences(ctx.database, ctx.harbor.room(session.platform, session.guildId));
@@ -73,7 +73,7 @@ export async function apply(ctx: Context, config: Config) {
         (x) => prefs.get(x.owner_id) !== false && prefs.get(x.waifu_id!) !== false
       );
       if (relationships.length === 0) {
-        return h.quote(session.messageId) + "这个群还没有人结婚呢，先去 /waifu 试试吧～";
+        return h.quote(session.messageId) + "这张图我画完了。没错，白纸一张\n还没人成对，发「娶群友」就能开张";
       }
 
       const member_ids = new Set<string>();

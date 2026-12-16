@@ -22,7 +22,7 @@ export const Config: Schema<Config> = Schema.object({
 });
 
 export async function apply(ctx: Context, config: Config) {
-  ctx.command("历史上的今天", "获取今天在历史上发生的事件").action(async ({ session }) => {
+  ctx.command("历史上的今天", "翻翻往年这一天的旧闻").action(async ({ session }) => {
     if (!session) {
       throw new Error("无法获取会话信息");
     }
@@ -30,7 +30,7 @@ export async function apply(ctx: Context, config: Config) {
     try {
       const events = await getTodayHistory(config);
       if (!events || events.length === 0) {
-        return "今天没有历史事件记录。";
+        return "这天的记录我没翻到，倒也不代表全人类都放假了";
       }
       const now = moment.tz(config.timezone);
       const hour = now.hour();
@@ -50,7 +50,7 @@ export async function apply(ctx: Context, config: Config) {
       return h.image(img, "image/png");
     } catch (error) {
       ctx.logger.error("获取历史事件失败:", error);
-      return "获取历史事件时发生错误，请稍后再试。";
+      return "这次没查到历史记录，等会儿再试试";
     }
   });
 }
