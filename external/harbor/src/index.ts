@@ -4,6 +4,7 @@ import { log, models, now, ranking, room, write, type DB } from "./model";
 import { book, dream, goal, greet, land, list, sea } from "./sea";
 import { preferences, social, useFish } from "./social";
 import { reports } from "./report";
+import { registerRiver } from "./river";
 
 export const name = "harbor";
 declare module "koishi" {
@@ -74,6 +75,7 @@ export default class Harbor extends Service {
     const ctx = this.ctx;
     const db = ctx.database;
     reports(ctx);
+    registerRiver(ctx);
     const commands = {
       群梦境: "看看昨晚全群做的梦拼起来是什么",
       今日海况: "看今天去哪钓、交什么鱼，还差几竿出印记",
@@ -85,7 +87,7 @@ export default class Harbor extends Service {
       榜单展示: "周榜、月榜和群报要不要署名，你说了算",
       本周榜: "从周一起，谁起得勤，谁钓得勤",
       本月榜: "从月初算起，查本群早安和钓鱼排名",
-      关系设置: "决定要不要参加双人玩法、留下共同记录",
+      关系设置: "开关搭子、娶群友和传家鱼接力",
       今日搭子: "找个搭子，两个人都排队才开局",
       群友关系: "翻翻你跟群友的旧账，只算一起玩的那种",
       群友图鉴: "看看谁跟你从初遇玩成了老搭档",

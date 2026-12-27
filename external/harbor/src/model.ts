@@ -1,5 +1,6 @@
 import { $, type Context } from "koishi";
 import moment from "moment-timezone";
+import type { Keep } from "./lineage";
 
 export type DB = Context["database"];
 export const now = () => moment.tz("Asia/Shanghai");
@@ -35,9 +36,27 @@ export interface Entry {
   state: string;
 }
 
+export interface River {
+  room: string;
+  turn: number;
+  fish: number;
+  wild: number;
+  keep: Keep | "";
+  streak: number;
+  best: number;
+  record: string;
+  trail: string;
+  last: string;
+  until: Date;
+  day: string;
+  used: number;
+}
+
 declare module "koishi" {
   interface Tables {
     harbor_log: Entry;
+    harbor_river: River;
+    harbor_album: { room: string; user: string; styles: number; day: string; receipt: string };
     harbor_lock: { key: string; touched: Date };
     harbor_receipt: { key: string; at: Date };
     harbor_social: { room: string; user: string; enabled: boolean };
@@ -74,6 +93,30 @@ export function models(ctx: Context) {
         ["kind", "at"]
       ]
     }
+  );
+  ctx.model.extend(
+    "harbor_river",
+    {
+      room: "string",
+      turn: "unsigned",
+      fish: "unsigned",
+      wild: "unsigned",
+      keep: "string",
+      streak: "unsigned",
+      best: "unsigned",
+      record: "string",
+      trail: "string",
+      last: "string",
+      until: "timestamp",
+      day: "string",
+      used: "unsigned"
+    },
+    { primary: "room" }
+  );
+  ctx.model.extend(
+    "harbor_album",
+    { room: "string", user: "string", styles: "unsigned", day: "string", receipt: "string(191)" },
+    { primary: ["room", "user"] }
   );
   ctx.model.extend("harbor_lock", { key: "string(191)", touched: "timestamp" }, { primary: "key" });
   ctx.model.extend("harbor_receipt", { key: "string(191)", at: "timestamp" }, { primary: "key" });

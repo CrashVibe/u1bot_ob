@@ -1,6 +1,7 @@
 import moment from "moment-timezone";
 import { $, Random } from "koishi";
 import { day, log, now, room, type DB, type Entry } from "./model";
+import { collectStyle } from "./river";
 
 const dreams: Record<string, string> = {
   生锈的钥匙: "钥匙上贴了张纸条：打不开的话，推一下",
@@ -123,7 +124,8 @@ export async function land(
   else if (!tips.length && state.count % 5 === 3) tips.push("就差一竿了，谁来收尾");
   else if (!tips.length && state.count % 5 === 1) tips.push("发「委托」看看今天要什么鱼");
   const progress = completed ? "" : ` · ${state.event} ${(state.count + 1) % 5}/5`;
-  return `\n${state.water} · #${result.id}${progress}${tips.length ? "\n" + tips.join("，") : ""}`;
+  const style = await collectStyle(db, group, user, fish.length);
+  return `\n${state.water} · #${result.id}${progress}${style}${tips.length ? "\n" + tips.join("，") : ""}`;
 }
 
 export async function book(db: DB, group: string, user: string, query?: string) {

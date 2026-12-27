@@ -20,6 +20,7 @@ import Harbor from "../src";
 import { day, now } from "../src/model";
 import { card, digest, report } from "../src/report";
 import { sea } from "../src/sea";
+import { checkRiver } from "./river";
 
 const ctx = new Context();
 const group = "milky:100";
@@ -74,18 +75,24 @@ async function run() {
     assert(command, name);
     return String(await command.execute({ session: session(user), args }));
   };
-  class TestBot extends Bot<Context> {}
+  class TestBot extends Bot<Context> {
+    override async dispose() {
+      // 旧版 Satori 可能比测试机器人先卸载 bots。
+      if (this.ctx.bots) await super.dispose();
+    }
+  }
   const bot = new TestBot(ctx, {}, "milky");
   bot.user = { id: "301" };
   bot.getGuildMember = async (_guild, id) => ({ nick: "群友" + id, user: { id } });
   bot.getGuildMemberList = async () => ({ data: [{ user: { id: "399" } }] });
-  const receive = async (content: string) => {
+  let message = 0;
+  const receive = async (content: string, user = "303") => {
     const s = bot.session({
       type: "message",
-      user: { id: "303" },
+      user: { id: user },
       guild: { id: "302" },
       channel: { id: "302", type: 0 },
-      message: { id: "1", content }
+      message: { id: String(++message), content }
     });
     s.content = content;
     const output: string[] = [];
@@ -305,6 +312,27 @@ async function run() {
   await send("关闭");
   assert.equal((await db.get("harbor_report", {})).length, 0);
   console.log("PASS 群报权限、真实 Chromium PNG、匿名短评、模拟定时推送防重", png.length);
+  await checkRiver(ctx, clock);
+
+  clock(13);
+  await cast(11, "303", "302");
+  await receive("关系设置 开启");
+  await receive("关系设置 开启", "309");
+  assert.match(await receive("放流"), /月白燕尾/);
+  assert.match(await receive("传家鱼"), /传尾 1/);
+  assert.equal(await receive("今天传色1吗", "309"), "");
+  assert.match(await receive("传尾", "309"), /传尾 1/);
+  assert.match(await receive("传尾1", "309"), /传尾 2/);
+  assert.match(await receive("鱼谱", "309"), /1\/25/);
+  const [activeRiver] = await db.get("harbor_river", "milky:302");
+  assert.equal(activeRiver?.turn, 2);
+  assert.equal(activeRiver?.last, "309");
+  await cast(17, "309", "302");
+  assert.equal((await db.get("harbor_album", { room: "milky:302", user: "309" }))[0]?.day, day());
+  clock(14, 2);
+  await crons.find(([expr]) => expr === "15 * * * *")![1]();
+  assert.equal((await db.get("harbor_river", "milky:302"))[0]?.last, "");
+  console.log("PASS 群消息解析、无号查看、紧贴回合号、旁聊不触发");
 }
 run()
   .catch((error) => {

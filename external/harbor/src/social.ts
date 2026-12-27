@@ -22,10 +22,11 @@ export async function social(db: DB, room: string, user: string, command: string
   const prefs = await preferences(db, room);
   if (command === "关系设置") {
     if (arg !== "开启" && arg !== "关闭")
-      return "「关系设置 开启」：双方都同意，我才记下你们的互动\n「关系设置 关闭」：退出搭子和娶群友，清除本群双人历史，相关礼物也会撤下，不退回背包";
+      return "「关系设置 开启」：可以找搭子、娶群友，也能接力传鱼\n「关系设置 关闭」：退出这三样，清除本群双人历史，相关礼物也会撤下，不退回背包。鱼谱留着";
     const enabled = arg === "开启";
     await db.upsert("harbor_social", [{ room, user, enabled }]);
     if (!enabled) {
+      await db.set("harbor_river", { room, last: user }, { last: "" });
       await db.remove("harbor_log", {
         room,
         kind: ["pair", "queue", "quiz", "date", "marry", "duo", "gift"],
@@ -36,7 +37,7 @@ export async function social(db: DB, room: string, user: string, command: string
     }
     return enabled
       ? "开好了，发「今日搭子」我就帮你找人"
-      : "你退出了搭子和娶群友\n我清除了你在这个群的双人记录，相关礼物也撤下了，不退回背包";
+      : "搭子、娶群友和传鱼接力都关了，鱼谱留着。\n已清除本群的双人记录，相关礼物也撤下了，不退回背包";
   }
   if (!prefs.get(user))
     return "这个得两个人都自愿才行\n愿意让我记下你们的互动，就发「关系设置 开启」\n发「关系设置」可以看退出规则";
