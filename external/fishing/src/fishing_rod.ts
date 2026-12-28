@@ -1,5 +1,4 @@
 import type { Config } from "./config";
-
 import { type FishingRecordModel } from "./model";
 import { FishingRodLevel, FishQuality } from "./types";
 

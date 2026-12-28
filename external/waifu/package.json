@@ -17,28 +17,28 @@
   "type": "module",
   "main": "src/index.ts",
   "scripts": {
-    "dev": "vite"
+    "dev": "bun --bun vite"
   },
   "dependencies": {
-    "@u1bot/koishi-plugin-harbor": "workspace:^",
     "@u1bot/koishi-plugin-coin": "workspace:^",
-    "d3-force": "^3.0.0",
-    "koishi-plugin-cron": "^3.1.0",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "@u1bot/koishi-plugin-harbor": "workspace:^",
+    "@vitejs/plugin-react": "catalog:",
+    "d3-force": "^3.0.1",
+    "koishi-plugin-cron": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@mrlingxd/koishi-plugin-renderer": "workspace:^",
     "@types/d3-force": "^3.0.10",
-    "@types/node": "^26.6.4",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.1",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.2"
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
   },
   "peerDependencies": {
-    "koishi": "^4.18.11"
+    "koishi": "catalog:"
   },
   "service": {
     "required": [

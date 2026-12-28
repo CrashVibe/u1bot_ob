@@ -1,8 +1,9 @@
 import "./css/weather.css";
 import "./css/qweather-icons.css";
 
-import type { AlertItem, WeatherAppProps } from "../src/model";
 import { Cloud, Droplets, Eye, Gauge, Sunrise, Sunset, ThermometerSun, Wind } from "lucide-react";
+
+import type { AlertItem, WeatherAppProps } from "../src/model";
 
 export type AppProps = WeatherAppProps;
 

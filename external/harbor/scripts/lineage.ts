@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { COLORS, TAILS, carry, cross, feature, styleName, styleOf, wildFor } from "../src/lineage";
+
+import { carry, COLORS, cross, feature, styleName, styleOf, TAILS, wildFor } from "../src/lineage";
 
 assert.deepEqual(COLORS, ["墨", "月白", "青瓷", "朱砂", "琥珀"]);
 assert.deepEqual(TAILS, ["圆尾", "扇尾", "燕尾", "凤尾", "蝶尾"]);

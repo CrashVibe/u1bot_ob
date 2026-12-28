@@ -1,13 +1,14 @@
 import { readFile } from "fs/promises";
 import path from "path";
 
-import type { JsxRenderOptions, RenderOptions } from "./types";
-import { render } from "ejs";
+import ejs from "ejs";
 import type { Context } from "koishi";
 import { Schema, Service } from "koishi";
 import type { Browser } from "playwright";
 import { chromium } from "playwright";
 import type { ViteDevServer } from "vite";
+
+import type { JsxRenderOptions, RenderOptions } from "./types";
 
 export const name = "renderer";
 
@@ -33,6 +34,7 @@ export default class Renderer extends Service {
     if (!this.browser) {
       this.browser = await chromium.launch({
         headless: true,
+        executablePath: process.env.CHROMIUM_PATH,
         args: [
           "--no-sandbox",
           "--disable-setuid-sandbox",
@@ -70,7 +72,7 @@ export default class Renderer extends Service {
     }
   ): Promise<Buffer> {
     const template_str = await readFile(template_path, "utf-8");
-    const content = await render(template_str, props, { async: true });
+    const content = await ejs.render(template_str, props, { async: true });
     return this._capture(content, `${path.dirname(template_path)}/`, viewport, render_options);
   }
 
@@ -186,15 +188,9 @@ export default class Renderer extends Service {
     const fontMimes: Record<string, string> = { woff2: "font/woff2", woff: "font/woff", ttf: "font/truetype" };
     await page.route(/\.(?:woff2|woff|ttf)(?:\?.*)?$/i, async (route) => {
       const segment = route.request().url().split("/").pop();
-      if (!segment) {
-        route.continue();
-        return;
-      }
+      if (!segment) return route.continue();
       const filename = segment.split("?")[0];
-      if (!filename) {
-        route.continue();
-        return;
-      }
+      if (!filename) return route.continue();
       try {
         const ext = path.extname(filename).slice(1).toLowerCase();
         await route.fulfill({
@@ -202,7 +198,7 @@ export default class Renderer extends Service {
           contentType: fontMimes[ext] ?? "application/octet-stream"
         });
       } catch {
-        route.continue();
+        await route.continue();
       }
     });
 

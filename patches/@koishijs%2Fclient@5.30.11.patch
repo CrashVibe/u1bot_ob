@@ -1,0 +1,23 @@
+diff --git a/lib/index.js b/lib/index.js
+index e424d7aa8bfed16ef10136b443ea4efba22b746b..4bd1e4d64bdd5b25b0c1639fa8730a7491363a03 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -41,4 +41,5 @@
+ var import_path = require("path");
+ var import_plugin_vue = __toESM(require("@vitejs/plugin-vue"));
++require("vue/compiler-sfc").registerTS(() => require("typescript-js"));
+ var import_vite_plugin_yaml = __toESM(require("@maikolib/vite-plugin-yaml"));
+ async function build2(root, config = {}) {
+@@ -181,8 +182,9 @@
+ }
+ __name(createServer2, "createServer");
+-var inject = ["yakumo"];
++var inject = ["yakumo", "std:cli"];
+ function apply(ctx) {
+-  ctx.register("client", async () => {
+-    const paths = ctx.yakumo.locate(ctx.yakumo.argv._);
++  ctx.std.cli.command("client [...packages]", "Build client bundles with vite").action(async ({ args }) => {
++    await ctx.yakumo.initialize();
++    const paths = ctx.yakumo.locate(args);
+     for (const path of paths) {
+       const meta = ctx.yakumo.workspaces[path];

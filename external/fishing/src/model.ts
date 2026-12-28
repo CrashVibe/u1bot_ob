@@ -1,6 +1,6 @@
 import type { Context } from "koishi";
 
-import { FishingRodLevel, type Fish } from "./types";
+import { type Fish, FishingRodLevel } from "./types";
 
 declare module "koishi" {
   interface Tables {

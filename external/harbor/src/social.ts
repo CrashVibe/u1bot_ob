@@ -1,5 +1,6 @@
 import { h, Random } from "koishi";
-import { day, log, type DB, type Entry } from "./model";
+
+import { day, type DB, type Entry, log } from "./model";
 import { goal, order } from "./sea";
 
 export async function preferences(db: DB, room: string) {

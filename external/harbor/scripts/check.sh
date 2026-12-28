@@ -11,4 +11,4 @@ echo "$HARBOR_TEST_PASSWORD" >"$tmp/password"
 initdb -D "$tmp/db" -U postgres --auth-host=scram-sha-256 --auth-local=trust --pwfile="$tmp/password" --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$tmp/db" -o "-p $PGPORT -h 127.0.0.1 -k $tmp -c shared_buffers=16MB -c fsync=off" -l "$tmp/postgres.log" -w start
 createdb -h "$tmp" -p "$PGPORT" -U postgres harbor_check
-node -r esbuild-register external/harbor/scripts/check.ts
+bun --no-env-file external/harbor/scripts/check.ts

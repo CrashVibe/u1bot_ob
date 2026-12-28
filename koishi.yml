@@ -36,6 +36,8 @@ plugins:
     logger:36kg7f: {}
     insight:74empp: {}
     market:qkydiz:
+      registry:
+        endpoint: https://registry.npmjs.org
       search:
         endpoint: https://koishi-registry.yumetsuki.moe/index.json
     notifier:p0qnop: {}

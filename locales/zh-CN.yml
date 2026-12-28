@@ -27,7 +27,7 @@ commands:
       not-found: 这招我好像还没学过。
       global-prolog: 我会的都在这儿了{0}：
       global-epilog: 想看哪招就发「帮助 指令名」，比如「帮助 钓鱼」
-      command-title: '怎么用：{0}'
+      command-title: "怎么用：{0}"
       command-aliases: 也可以叫它「{0}」
       command-examples: 比如这样发：
       available-options: 还可以加上这些：

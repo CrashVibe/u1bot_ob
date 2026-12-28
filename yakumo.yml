@@ -13,14 +13,4 @@
 - id: fs05xo
   name: yakumo-tsc
 - id: qkzvzo
-  name: './yakumo-client.mjs'
-- id: botw9h
-  name: yakumo/run
-- id: wwxva4
-  name: yakumo/prepare
-- id: bmkg3o
-  name: yakumo/upgrade
-- id: tt6qxk
-  name: yakumo/publish
-- id: ivqwli
-  name: yakumo/version
+  name: '@koishijs/client/lib'

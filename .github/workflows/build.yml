@@ -8,77 +8,43 @@ on:
 
 jobs:
   build:
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
     strategy:
       fail-fast: false
       matrix:
-        target:
+        include:
           - runs-on: windows-latest
-            platform: windows
+            target: windows-amd64
           - runs-on: ubuntu-latest
-            platform: linux
-          - runs-on: ubuntu-latest
-            platform: linux
-            emulate: arm64
+            target: linux-amd64
+          - runs-on: ubuntu-24.04-arm
+            target: linux-arm64
           - runs-on: macos-latest
-            platform: darwin
+            target: darwin-arm64
 
-    runs-on: ${{ matrix.target.runs-on }}
-
+    runs-on: ${{ matrix.runs-on }}
     steps:
-      - name: Set up variables
-        id: vars
-        shell: bash
-        run: |
-          echo "NODE_VERSION=${{ matrix.target.node || '20' }}" >> $GITHUB_OUTPUT
-          echo "ARCH=${{ matrix.target.emulate || 'amd64' }}" >> $GITHUB_OUTPUT
-
-      - name: Install nix (for arm64)
-        if: ${{ matrix.target.emulate }}
-        uses: cachix/install-nix-action@v20
-
-      - name: Set up qemu and binfmt (for arm64)
-        if: ${{ matrix.target.emulate }}
-        uses: docker/setup-qemu-action@v3
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          platforms: ${{ matrix.target.emulate }}
+          bun-version-file: package.json
 
-      - name: Check out
-        uses: actions/checkout@v4
-        with:
-          ref: master
-
-      - name: Set up Node
-        if: ${{ !matrix.target.emulate }}
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ steps.vars.outputs.NODE_VERSION }}
-
-      - name: Set up Node (for arm64)
-        if: ${{ matrix.target.emulate == 'arm64' }}
-        run: |
-          nix profile install github:NixOS/nixpkgs/04719f0326c5f8084f1fc7d1ca3fb15f8f09bb5e#nodejs_${{ steps.vars.outputs.NODE_VERSION }} --option system aarch64-linux
-
-      - name: Install zip (for windows)
-        if: ${{ matrix.target.platform == 'windows' }}
+      - name: Install zip (for Windows)
+        if: runner.os == 'Windows'
         run: choco install zip
 
-      - name: Prepare
-        run: bash .github/workflows/prepare.sh
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Install dependencies
-        run: bun install
-
+      - run: bun install --frozen-lockfile
+      - run: bun fmt --check
+      - run: bun lint
+      - run: bun check
+      - run: bun run build
       - name: Pack file
         run: bash .github/workflows/pack.sh
 
       - name: Upload asset
         shell: bash
-        run: >
-          bash .github/workflows/upload.sh
-          '${{ matrix.target.platform }}-${{ steps.vars.outputs.ARCH }}-node${{ steps.vars.outputs.NODE_VERSION }}'
+        run: bash .github/workflows/upload.sh '${{ matrix.target }}-bun'
         env:
           GITHUB_TOKEN: ${{ secrets.WORKFLOW_TOKEN }}
 
@@ -87,10 +53,10 @@ jobs:
     needs: build
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Trigger docker build
         env:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_REPO: ${{ vars.DOCKER_REPO }}
           GITHUB_TOKEN: ${{ secrets.WORKFLOW_TOKEN }}
-        if: ${{ env.DOCKER_USERNAME != null }}
+        if: ${{ env.DOCKER_REPO != '' }}
         run: gh workflow run Docker

@@ -1,6 +1,7 @@
-import type { WaifuRelationship } from "./models";
 import type {} from "@u1bot/koishi-plugin-harbor";
 import type { Context } from "koishi";
+
+import type { WaifuRelationship } from "./models";
 
 /**
  * 获取该群当前所有在婚关系（一对多关系图谱用）

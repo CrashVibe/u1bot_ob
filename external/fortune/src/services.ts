@@ -2,11 +2,12 @@ import "@u1bot/koishi-plugin-coin";
 
 import { createHash } from "crypto";
 
-import type Fortune from ".";
 import type { Context } from "koishi";
 import moment from "moment-timezone";
 
 import fortuneData from "./fortune_data.json";
+
+import type Fortune from ".";
 
 export interface FortuneInfo {
   运势: string;

@@ -12,7 +12,7 @@ pnpm-lock.yaml
 yarn.lock
 node_modules
 npm-debug.log
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 
 .eslintcache
 .DS_Store

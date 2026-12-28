@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+
 import type { Context, Session } from "koishi";
 
 import * as Fishing from "../../fishing/src";

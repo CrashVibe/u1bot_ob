@@ -1,10 +1,11 @@
-import type { Config } from ".";
 import type {} from "@u1bot/koishi-plugin-harbor";
 import type { Context } from "koishi";
 import { $, Random } from "koishi";
 import moment from "moment-timezone";
 
 import { get_adjusted_minutes, isTimeInMorningRange, isTimeInNightRange, updateConsecutiveDays } from "./utils";
+
+import type { Config } from ".";
 
 const duration = (seconds: number) => moment.utc(seconds * 1000).format("H小时m分钟s秒");
 

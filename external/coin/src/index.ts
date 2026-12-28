@@ -95,42 +95,44 @@ export default class Coin extends Service {
       );
     });
 
-    this.ctx.command("发红包 <总金额:number> <份数:number>", "把次元币分给群友，手气我不负责").action(async ({ session }, total, count) => {
-      if (!session?.userId) throw new Error("会话对象不存在");
-      if (!session.guildId) return "在这儿发就只有我能抢了。去群里发吧";
+    this.ctx
+      .command("发红包 <总金额:number> <份数:number>", "把次元币分给群友，手气我不负责")
+      .action(async ({ session }, total, count) => {
+        if (!session?.userId) throw new Error("会话对象不存在");
+        if (!session.guildId) return "在这儿发就只有我能抢了。去群里发吧";
 
-      if (count < 2 || count > 50) return "一个红包能分 2 到 50 份";
-      if (total < count) return `${total} 次元币不够分成 ${count} 份，每份至少得有 1 次元币`;
+        if (count < 2 || count > 50) return "一个红包能分 2 到 50 份";
+        if (total < count) return `${total} 次元币不够分成 ${count} 份，每份至少得有 1 次元币`;
 
-      const balance = await this.getCoin(session.userId);
-      if (balance < total) {
-        return h.quote(session.messageId) + `你还有 ${balance} 次元币，不够发 ${total} 次元币的红包`;
-      }
+        const balance = await this.getCoin(session.userId);
+        if (balance < total) {
+          return h.quote(session.messageId) + `你还有 ${balance} 次元币，不够发 ${total} 次元币的红包`;
+        }
 
-      if (!(await this.adjustCoin(session.userId, -total, `发红包（${total}币/${count}份）`)))
-        return "余额不够了，红包没发出去";
+        if (!(await this.adjustCoin(session.userId, -total, `发红包（${total}币/${count}份）`)))
+          return "余额不够了，红包没发出去";
 
-      const amounts = splitRedPacket(total, count);
+        const amounts = splitRedPacket(total, count);
 
-      const expiredAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      await this.ctx.database.create("red_packet", {
-        sender: session.userId,
-        guild_id: session.guildId,
-        total_amount: total,
-        total_count: count,
-        remaining_amount: total,
-        remaining_count: count,
-        packages: JSON.stringify(amounts),
-        created_at: new Date(),
-        expired_at: expiredAt,
-        is_active: true
+        const expiredAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        await this.ctx.database.create("red_packet", {
+          sender: session.userId,
+          guild_id: session.guildId,
+          total_amount: total,
+          total_count: count,
+          remaining_amount: total,
+          remaining_count: count,
+          packages: JSON.stringify(amounts),
+          created_at: new Date(),
+          expired_at: expiredAt,
+          is_active: true
+        });
+
+        return (
+          h.quote(session.messageId) +
+          `${h("at", { id: session.userId })} 发红包了！${total} 次元币分 ${count} 份\n想要就发「抢」`
+        );
       });
-
-      return (
-        h.quote(session.messageId) +
-        `${h("at", { id: session.userId })} 发红包了！${total} 次元币分 ${count} 份\n想要就发「抢」`
-      );
-    });
 
     this.ctx.command("抢", "抢群红包，拼手速的时候到了").action(async ({ session }) => {
       if (!session?.userId) throw new Error("会话对象不存在");

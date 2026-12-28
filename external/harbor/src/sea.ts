@@ -1,6 +1,7 @@
-import moment from "moment-timezone";
 import { $, Random } from "koishi";
-import { day, log, now, room, type DB, type Entry } from "./model";
+import moment from "moment-timezone";
+
+import { day, type DB, type Entry, log, now, room } from "./model";
 import { collectStyle } from "./river";
 
 const dreams: Record<string, string> = {

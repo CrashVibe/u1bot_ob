@@ -1,4 +1,3 @@
-import type { Config } from ".";
 import {} from "@u1bot/koishi-plugin-coin";
 import type {} from "@u1bot/koishi-plugin-harbor";
 import type { Context, Element, Session } from "koishi";
@@ -11,6 +10,8 @@ import {
   get_relationships_involving
 } from "./repository";
 import { getAvailableGroupMembers } from "./utils";
+
+import type { Config } from ".";
 
 /**
  * 给用户分配一个新的对象

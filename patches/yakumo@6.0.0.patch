@@ -1,0 +1,19 @@
+diff --git a/lib/index.js b/lib/index.js
+index 171dabfbd5b14b7c8e3dda76fa3e7ae17176a680..b013c5b7a7a497a7065a3000c5e0992ed3ed30d7 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -130,5 +130,5 @@
+ }
+ __name(isBerry, "isBerry");
+-var managers = ["npm", "pnpm", "yarn"];
++var managers = ["npm", "pnpm", "yarn", "bun"];
+ async function detectManager(root, fallback) {
+   const meta2 = JSON.parse(await fs.readFile(resolve(root, "package.json"), "utf8"));
+@@ -231,5 +231,6 @@
+ async function getRegistry(manager, cwd2) {
+   const key = isBerry(manager) ? "npmRegistryServer" : "registry";
+-  const { stdout } = await execute([manager.name, "config", "get", key], { cwd: cwd2 });
++  const { stdout } = manager.name === "bun" ? { stdout: process.env.BUN_CONFIG_REGISTRY || "https://registry.npmjs.org" }
++    : await execute([manager.name, "config", "get", key], { cwd: cwd2 });
+   const registry = stdout.trim();
+   if (!URL.canParse(registry)) throw new Error(`Invalid registry from ${manager.name} config get ${key}: ${registry}`);

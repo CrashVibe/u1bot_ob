@@ -1,5 +1,5 @@
 import type { Context } from "koishi";
-import { Schema, h, Logger } from "koishi";
+import { h, Logger, Schema } from "koishi";
 
 export const name = "@u1bot/koishi-plugin-music";
 export const inject = ["http"];

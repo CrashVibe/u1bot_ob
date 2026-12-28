@@ -1,5 +1,6 @@
 import { $, type Context } from "koishi";
 import moment from "moment-timezone";
+
 import type { Keep } from "./lineage";
 
 export type DB = Context["database"];
@@ -8,18 +9,7 @@ export const day = (time = now()) => time.format("YYYY-MM-DD");
 export const room = (platform: string, guild: string) => platform + ":" + guild;
 
 export type Kind =
-  | "fish"
-  | "morning"
-  | "night"
-  | "queue"
-  | "pair"
-  | "marry"
-  | "date"
-  | "quiz"
-  | "duo"
-  | "gift"
-  | "order"
-  | "cook";
+  "fish" | "morning" | "night" | "queue" | "pair" | "marry" | "date" | "quiz" | "duo" | "gift" | "order" | "cook";
 export interface Entry {
   id: number;
   room: string;

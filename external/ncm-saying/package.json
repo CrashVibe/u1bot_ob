@@ -13,6 +13,6 @@
   ],
   "main": "src/index.ts",
   "peerDependencies": {
-    "koishi": "^4.18.11"
+    "koishi": "catalog:"
   }
 }

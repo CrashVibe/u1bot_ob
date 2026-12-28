@@ -1,12 +1,13 @@
 import * as fs from "fs/promises";
 import path from "path";
 
-import type { Config } from ".";
 import {} from "@koishijs/plugin-adapter-qq";
 import type { Session } from "koishi";
 import { h, Random } from "koishi";
 
 import tarot_json from "./tarot.json";
+
+import type { Config } from ".";
 
 // 类型定义
 interface CardInfo {

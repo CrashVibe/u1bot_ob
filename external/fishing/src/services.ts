@@ -4,7 +4,7 @@ import type { Context } from "koishi";
 import { Random, type Session } from "koishi";
 import {} from "koishi-plugin-redis";
 
-import { FISH_CONFIG, type Config } from "./config";
+import { type Config, FISH_CONFIG } from "./config";
 import { updateRankings } from "./crud";
 import {
   calculateFishingRodBonus,
@@ -14,7 +14,7 @@ import {
   updateConsecutiveBadCount,
   upgradeFishingRod
 } from "./fishing_rod";
-import { FishQuality, type Fish, FishingRodLevel, type FishInfo } from "./types";
+import { type Fish, type FishInfo, FishingRodLevel, FishQuality } from "./types";
 
 export async function choice(ctx: Context, session: Session, config: Config) {
   if (!session.userId) {

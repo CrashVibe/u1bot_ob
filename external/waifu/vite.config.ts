@@ -4,7 +4,6 @@ import { defineConfig } from "vite";
 // https://vite.dev/config/
 export default defineConfig({
   base: "./",
-  plugins: [react()],
-  // 覆盖根 tsconfig.json 中为 koishi 元素 (h.jsx) 配置的 jsxImportSource
-  esbuild: { jsx: "automatic", jsxImportSource: "react" }
+  // 覆盖根 tsconfig 中供 Koishi 元素使用的 jsxImportSource
+  plugins: [react({ jsxImportSource: "react" })]
 });

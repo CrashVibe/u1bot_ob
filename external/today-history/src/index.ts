@@ -1,10 +1,11 @@
 import path from "path";
 
-import type { TodayHistoryEvent } from "./model";
 import {} from "@mrlingxd/koishi-plugin-renderer";
 import type { Context } from "koishi";
 import { h, Schema } from "koishi";
 import moment from "moment-timezone";
+
+import type { TodayHistoryEvent } from "./model";
 
 export const name = "today-history";
 export const inject = ["renderer"];

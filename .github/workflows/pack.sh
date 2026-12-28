@@ -1,23 +1,24 @@
-rm .gitignore
+#!/usr/bin/env bash
+set -euo pipefail
 
-echo "package.json" >> .gitignore
-echo "README*" >> .gitignore
-echo "LICENSE*" >> .gitignore
-echo "bun.lock" >> .gitignore
-echo "bunfig.toml" >> .gitignore
-echo "node_modules" >> .gitignore
-echo "!.git" >> .gitignore
-
-for file in $(cat package.json | jq -r '.files' | sed '1d' | sed '$d'); do
-  echo $file | cut -d \" -f 2 >> .gitignore
+bundle="$RUNNER_TEMP/bundle"
+mkdir "$bundle"
+cp -R package.json bun.lock bunfig.toml patches locales README.md LICENSE "$bundle/"
+for plugin in external/*; do
+  [[ "$plugin" != external/aichat && -f "$plugin/package.json" ]] || continue
+  mkdir -p "$bundle/$plugin"
+  for item in package.json tsconfig.json src templates resource vite.config.ts index.html; do
+    if [[ -e "$plugin/$item" ]]; then
+      cp -R "$plugin/$item" "$bundle/$plugin/"
+    fi
+  done
 done
 
-for file in $(find . -type f,l | git check-ignore --stdin --no-index); do
-  dir=$(dirname $RUNNER_TEMP/bundle/$file)
-  mkdir -p $dir
-  cp -a $file $dir
-done
-
-cd $RUNNER_TEMP/bundle
-
-zip $([[ $OSTYPE = "msys" ]] && echo "-9qr" || echo "-9qry") ../bundle.zip $(ls -A)
+bun --no-env-file .github/workflows/prepare.cjs "$bundle"
+cd "$bundle"
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 bun install --production --frozen-lockfile
+zip_flags=-9qry
+if [[ $OSTYPE == msys* ]]; then
+  zip_flags=-9qr
+fi
+zip "$zip_flags" ../bundle.zip .

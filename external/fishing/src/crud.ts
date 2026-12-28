@@ -1,9 +1,9 @@
-import type { FishingRecordModel } from "./model";
 import type { Context } from "koishi";
 import {} from "koishi-plugin-redis";
 import moment from "moment";
 
-import { FishQuality, type Fish } from "./types";
+import type { FishingRecordModel } from "./model";
+import { type Fish, FishQuality } from "./types";
 
 export const REDIS_KEY_PREFIX = "fishing:";
 const MOMENT_FORMAT = "YYYYMMDD";

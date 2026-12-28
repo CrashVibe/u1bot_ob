@@ -1,6 +1,6 @@
 import { Schema } from "koishi";
 
-import { type FishingRodLevel, type FishingRodConfig, FishQuality, type QualityConfig } from "./types";
+import { type FishingRodConfig, type FishingRodLevel, FishQuality, type QualityConfig } from "./types";
 
 export interface Config {
   /** 基础权重增加值 (指数函数) */

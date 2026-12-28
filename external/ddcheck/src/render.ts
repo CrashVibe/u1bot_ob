@@ -1,9 +1,10 @@
 import path from "path";
 
-import type { MedalItem, MedalInfo, UserInfo } from "./services/bilibili";
-import type { VtbInfo } from "./services/vtb";
 import {} from "@mrlingxd/koishi-plugin-renderer";
 import type { Context } from "koishi";
+
+import type { MedalInfo, MedalItem, UserInfo } from "./services/bilibili";
+import type { VtbInfo } from "./services/vtb";
 
 export async function renderDdcheckImage(
   userInfo: UserInfo,

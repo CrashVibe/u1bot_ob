@@ -13,12 +13,12 @@
   ],
   "main": "src/index.ts",
   "dependencies": {
-    "@u1bot/koishi-plugin-harbor": "workspace:^",
     "@u1bot/koishi-plugin-coin": "workspace:^",
-    "moment-timezone": "^0.6.5"
+    "@u1bot/koishi-plugin-harbor": "workspace:^",
+    "moment-timezone": "catalog:"
   },
   "peerDependencies": {
-    "koishi": "^4.18.11",
-    "koishi-plugin-cron": "^3.1.0"
+    "koishi": "catalog:",
+    "koishi-plugin-cron": "catalog:"
   }
 }

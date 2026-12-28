@@ -1,0 +1,23 @@
+diff --git a/lib/node/index.js b/lib/node/index.js
+index a11100abac12d878408e2e2026de987e25b5d94e..7eb4f714620a9bef2e5cbd3edcfff3adbd8c46c8 100644
+--- a/lib/node/index.js
++++ b/lib/node/index.js
+@@ -193,5 +193,6 @@
+   }
+   async _getDeps() {
+-    const result = (0, import_koishi.valueMap)(this.manifest.dependencies, (request) => {
++    const result = (0, import_koishi.valueMap)(this.manifest.dependencies, (request, key) => {
++      if (request === "catalog:") request = this.manifest.catalog?.[key] ?? request;
+       return { request: request.replace(/^[~^]/, "") };
+     });
+@@ -270,5 +271,9 @@
+     for (const key in deps) {
+       if (deps[key]) {
+-        this.manifest.dependencies[key] = deps[key];
++        if (this.manifest.dependencies[key] === "catalog:" && this.manifest.catalog) {
++          this.manifest.catalog[key] = deps[key];
++        } else {
++          this.manifest.dependencies[key] = deps[key];
++        }
+       } else {
+         delete this.manifest.dependencies[key];

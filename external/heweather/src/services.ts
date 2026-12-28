@@ -1,4 +1,5 @@
-import type { Config } from ".";
+import axios from "axios";
+
 import type {
   AirQualityResponse,
   DailyApi,
@@ -8,9 +9,9 @@ import type {
   RealtimeWeatherResponse,
   WeatherAlertResponse
 } from "./model";
-import axios from "axios";
-
 import { getJwtToken, type JwtConfig } from "./utils";
+
+import type { Config } from ".";
 
 export class ConfigError extends Error {
   constructor(message: string) {

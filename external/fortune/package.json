@@ -14,9 +14,9 @@
   "main": "src/index.ts",
   "dependencies": {
     "@u1bot/koishi-plugin-coin": "workspace:^",
-    "moment-timezone": "^0.6.5"
+    "moment-timezone": "catalog:"
   },
   "peerDependencies": {
-    "koishi": "^4.18.11"
+    "koishi": "catalog:"
   }
 }

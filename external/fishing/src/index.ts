@@ -1,7 +1,6 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import type { Config } from "./config";
 import {} from "@koishijs/plugin-adapter-qq";
 import {} from "@u1bot/koishi-plugin-coin";
 import type {} from "@u1bot/koishi-plugin-harbor";
@@ -9,6 +8,7 @@ import type { Context } from "koishi";
 import { h } from "koishi";
 import {} from "koishi-plugin-rate-limit";
 
+import type { Config } from "./config";
 import { getTop } from "./crud";
 import { getFishingRodDisplay, getFishingRodProgress } from "./fishing_rod";
 import { applyModel } from "./model";

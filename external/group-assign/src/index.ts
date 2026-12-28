@@ -1,4 +1,4 @@
-import type { Bot, Context } from "koishi";
+import type { Context, Session } from "koishi";
 import { Schema } from "koishi";
 
 export const name = "group-assign";
@@ -18,7 +18,7 @@ interface BotGroups {
 }
 
 // 分页获取机器人加入的所有群组
-async function getAllGroups(bot: Bot, ctx: Context): Promise<Group[]> {
+async function getAllGroups(bot: Session["bot"], ctx: Context): Promise<Group[]> {
   let allGroups: Group[] = [];
   let nextToken: string | null = null;
   let attempts = 0;
