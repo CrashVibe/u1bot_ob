@@ -1,7 +1,8 @@
 import type {} from "@mrlingxd/koishi-plugin-renderer";
+import { type Context, h, Universal } from "koishi";
 import type {} from "koishi-plugin-cron";
-import { h, type Context } from "koishi";
-import { day, now, room, write, type Entry } from "./model";
+
+import { day, type Entry, now, room, write } from "./model";
 
 declare module "koishi" {
   interface Events {
@@ -125,7 +126,7 @@ export function reports(ctx: Context) {
     const time = now();
     if (time.isoWeekday() !== 7 || time.hour() !== 21) return;
     for (const sub of await ctx.database.get("harbor_report", {})) {
-      const bot = ctx.bots.find((b) => b.sid === sub.sid && b.online);
+      const bot = ctx.bots.find((b) => b.sid === sub.sid && b.status === Universal.Status.ONLINE);
       if (!bot) continue;
       try {
         const key = "weekly:" + day(time) + ":" + sub.room;

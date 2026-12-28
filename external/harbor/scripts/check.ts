@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
+
 import Postgres from "@koishijs/plugin-database-postgres";
-import { Bot, Context, h, type Session } from "koishi";
+import { Bot, Context, h, type Session, Universal } from "koishi";
 import moment from "moment-timezone";
 
 import Coin from "../../coin/src";
-import Renderer from "../../renderer/src";
 import * as Fishing from "../../fishing/src";
 import { save_fish } from "../../fishing/src/services";
 import { FishQuality } from "../../fishing/src/types";
 import Fortune from "../../fortune/src";
 import { get_user_fortune, get_user_luck_star } from "../../fortune/src/services";
 import { settle } from "../../leaderboard-reward/src";
+import Renderer from "../../renderer/src";
 import * as Sleep from "../../sleep/src";
 import { get_morning, get_night } from "../../sleep/src/services";
 import * as Waifu from "../../waifu/src";
@@ -20,6 +21,7 @@ import Harbor from "../src";
 import { day, now } from "../src/model";
 import { card, digest, report } from "../src/report";
 import { sea } from "../src/sea";
+
 import { checkRiver } from "./river";
 
 const ctx = new Context();
@@ -293,17 +295,21 @@ async function run() {
   const sunday = now().isoWeekday(7).hour(21).minute(0).valueOf();
   moment.now = () => sunday;
   const pushed: string[] = [];
-  ctx.bots.push({
+  const reporter = {
     sid: "milky:1",
-    online: true,
+    status: Universal.Status.OFFLINE,
     sendMessage: async (channel: string) => pushed.push(channel)
-  } as unknown as Session["bot"]);
+  };
+  ctx.bots.push(reporter as unknown as Session["bot"]);
   const tick = crons.find(([expr]) => expr === "0 * * * *")![1];
   const prompts: string[] = [];
   ctx.on("harbor/comment", async (summary) => {
     prompts.push(summary);
     return "测试短评";
   });
+  await tick();
+  assert.equal(pushed.length, 0);
+  reporter.status = Universal.Status.ONLINE;
   await Promise.all([tick(), tick()]);
   assert.deepEqual(pushed, ["100"]);
   assert.equal(prompts.length, 1);
